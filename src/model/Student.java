@@ -1,28 +1,31 @@
 package model;
 
+import util.Constants;
+
+import java.sql.Timestamp;
 import java.util.Arrays;
 
 /**
- * Represents a student with ID, name, and marks for five subjects.
- * Computed fields (total, average, grade, etc.) are derived via {@link GradeCalculator}.
+ * Domain model combining student identity, subject marks, and computed result.
  */
 public class Student {
 
-    public static final String[] SUBJECTS = {
-        "Mathematics", "Science", "English", "History", "Computer"
-    };
-
-    public static final double MAX_MARKS_PER_SUBJECT = 100.0;
-    public static final double MAX_TOTAL = SUBJECTS.length * MAX_MARKS_PER_SUBJECT;
-
     private String studentId;
-    private String name;
-    private double[] marks; // one mark per subject
+    private String studentName;
+    private Timestamp createdAt;
+    private double[] marks;
+    private Result result;
+    private int rank;
 
-    public Student(String studentId, String name, double[] marks) {
+    public Student() {
+        this.marks = new double[Constants.SUBJECT_COUNT];
+    }
+
+    public Student(String studentId, String studentName, double[] marks) {
         this.studentId = studentId;
-        this.name = name;
-        this.marks = Arrays.copyOf(marks, SUBJECTS.length);
+        this.studentName = studentName;
+        this.marks = Arrays.copyOf(marks, Constants.SUBJECT_COUNT);
+        this.result = Result.fromMarks(marks);
     }
 
     public String getStudentId() {
@@ -33,12 +36,29 @@ public class Student {
         this.studentId = studentId;
     }
 
+    public String getStudentName() {
+        return studentName;
+    }
+
+    public void setStudentName(String studentName) {
+        this.studentName = studentName;
+    }
+
+    /** Alias used by UI layers expecting getName(). */
     public String getName() {
-        return name;
+        return studentName;
     }
 
     public void setName(String name) {
-        this.name = name;
+        this.studentName = name;
+    }
+
+    public Timestamp getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Timestamp createdAt) {
+        this.createdAt = createdAt;
     }
 
     public double[] getMarks() {
@@ -46,43 +66,67 @@ public class Student {
     }
 
     public void setMarks(double[] marks) {
-        this.marks = Arrays.copyOf(marks, SUBJECTS.length);
+        this.marks = Arrays.copyOf(marks, Constants.SUBJECT_COUNT);
+        this.result = Result.fromMarks(this.marks);
     }
 
     public double getMark(int index) {
         return marks[index];
     }
 
+    public Result getResult() {
+        if (result == null) {
+            result = Result.fromMarks(marks);
+        }
+        return result;
+    }
+
+    public void setResult(Result result) {
+        this.result = result;
+    }
+
+    public int getRank() {
+        return rank;
+    }
+
+    public void setRank(int rank) {
+        this.rank = rank;
+    }
+
     public double getTotal() {
-        return GradeCalculator.total(marks);
+        return getResult().getTotal();
     }
 
     public double getAverage() {
-        return GradeCalculator.average(marks);
+        return getResult().getAverage();
     }
 
     public double getPercentage() {
-        return GradeCalculator.percentage(marks);
+        return getResult().getPercentage();
     }
 
     public double getHighest() {
-        return GradeCalculator.highest(marks);
+        return getResult().getHighestMarks();
     }
 
     public double getLowest() {
-        return GradeCalculator.lowest(marks);
+        return getResult().getLowestMarks();
     }
 
     public String getGrade() {
-        return GradeCalculator.grade(getPercentage());
+        return getResult().getGrade();
     }
 
     public String getStatus() {
-        return GradeCalculator.status(getPercentage());
+        return getResult().getStatus();
+    }
+
+    public void recalculate() {
+        this.result = Result.fromMarks(marks);
     }
 
     @Override
     public String toString() {
-        return studentId + " - " + name;
+        return studentId + " - " + studentName;
     }
 }

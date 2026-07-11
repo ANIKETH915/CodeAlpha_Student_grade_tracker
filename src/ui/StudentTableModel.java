@@ -1,14 +1,13 @@
 package ui;
 
 import model.Student;
-import service.GradeTrackerService;
 
 import javax.swing.table.AbstractTableModel;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Table model backing the student JTable, including class rank.
+ * JTable model for student records including rank.
  */
 public class StudentTableModel extends AbstractTableModel {
 
@@ -18,15 +17,12 @@ public class StudentTableModel extends AbstractTableModel {
     };
 
     private final List<Student> rows = new ArrayList<>();
-    private GradeTrackerService rankSource;
-
-    public void setRankSource(GradeTrackerService service) {
-        this.rankSource = service;
-    }
 
     public void setStudents(List<Student> students) {
         rows.clear();
-        rows.addAll(students);
+        if (students != null) {
+            rows.addAll(students);
+        }
         fireTableDataChanged();
     }
 
@@ -56,29 +52,27 @@ public class StudentTableModel extends AbstractTableModel {
     public Object getValueAt(int rowIndex, int columnIndex) {
         Student s = rows.get(rowIndex);
         return switch (columnIndex) {
-            case 0 -> rankSource == null ? "-" : rankSource.getRank(s);
+            case 0 -> s.getRank() > 0 ? s.getRank() : "-";
             case 1 -> s.getStudentId();
-            case 2 -> s.getName();
-            case 3 -> format(s.getMark(0));
-            case 4 -> format(s.getMark(1));
-            case 5 -> format(s.getMark(2));
-            case 6 -> format(s.getMark(3));
-            case 7 -> format(s.getMark(4));
-            case 8 -> format(s.getTotal());
-            case 9 -> format(s.getAverage());
-            case 10 -> format(s.getPercentage()) + "%";
-            case 11 -> format(s.getHighest());
-            case 12 -> format(s.getLowest());
+            case 2 -> s.getStudentName();
+            case 3 -> fmt(s.getMark(0));
+            case 4 -> fmt(s.getMark(1));
+            case 5 -> fmt(s.getMark(2));
+            case 6 -> fmt(s.getMark(3));
+            case 7 -> fmt(s.getMark(4));
+            case 8 -> fmt(s.getTotal());
+            case 9 -> fmt(s.getAverage());
+            case 10 -> fmt(s.getPercentage()) + "%";
+            case 11 -> fmt(s.getHighest());
+            case 12 -> fmt(s.getLowest());
             case 13 -> s.getGrade();
             case 14 -> s.getStatus();
             default -> "";
         };
     }
 
-    private static String format(double value) {
-        if (value == Math.rint(value)) {
-            return String.format("%.0f", value);
-        }
-        return String.format("%.2f", value);
+    private static String fmt(double value) {
+        return value == Math.rint(value)
+            ? String.format("%.0f", value) : String.format("%.2f", value);
     }
 }

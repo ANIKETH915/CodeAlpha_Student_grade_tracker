@@ -1,10 +1,10 @@
-import ui.GradeTrackerFrame;
+import ui.MainFrame;
 
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
 /**
- * Entry point for the CodeAlpha Student Grade Tracker (Swing GUI).
+ * Entry point — CodeAlpha Student Grade Tracker (Swing + JDBC/MySQL).
  */
 public class Main {
 
@@ -12,11 +12,11 @@ public class Main {
         try {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
         } catch (Exception ignored) {
-            // Fall back to default look and feel
+            // default L&F
         }
 
         SwingUtilities.invokeLater(() -> {
-            GradeTrackerFrame frame = new GradeTrackerFrame();
+            MainFrame frame = new MainFrame();
             frame.setVisible(true);
         });
     }
