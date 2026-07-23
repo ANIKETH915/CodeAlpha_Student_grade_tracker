@@ -12,8 +12,9 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 
 /**
- * Flat rounded button with hover and press color transitions.
+ * Flat rounded button with hover and press transitions.
  */
+@SuppressWarnings({"serial", "this-escape"})
 public class RoundedButton extends JButton {
 
     private Color normalColor;
@@ -21,7 +22,7 @@ public class RoundedButton extends JButton {
     private Color pressColor;
     private boolean hovered;
     private boolean pressed;
-    private int arc = 16;
+    private int arc = 10;
 
     public RoundedButton(String text, Color background, Color foreground) {
         super(text);
@@ -33,7 +34,8 @@ public class RoundedButton extends JButton {
         setOpaque(false);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         setFont(new Font("Segoe UI", Font.BOLD, 12));
-        setPreferredSize(new Dimension(108, 34));
+        setPreferredSize(new Dimension(108, 36));
+        setMinimumSize(new Dimension(88, 36));
 
         addMouseListener(new MouseAdapter() {
             @Override
@@ -65,7 +67,7 @@ public class RoundedButton extends JButton {
 
     public void setColors(Color background) {
         this.normalColor = background;
-        this.hoverColor = brighten(background, 0.14f);
+        this.hoverColor = brighten(background, 0.16f);
         this.pressColor = darken(background, 0.14f);
         repaint();
     }
@@ -91,9 +93,8 @@ public class RoundedButton extends JButton {
         g2.setColor(fill);
         g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
 
-        // subtle top highlight
         if (isEnabled() && !pressed) {
-            g2.setColor(new Color(255, 255, 255, hovered ? 40 : 25));
+            g2.setColor(new Color(255, 255, 255, hovered ? 36 : 22));
             g2.fillRoundRect(1, 1, getWidth() - 2, getHeight() / 2, arc, arc);
         }
 
@@ -105,13 +106,13 @@ public class RoundedButton extends JButton {
         int r = Math.min(255, (int) (color.getRed() + 255 * factor));
         int g = Math.min(255, (int) (color.getGreen() + 255 * factor));
         int b = Math.min(255, (int) (color.getBlue() + 255 * factor));
-        return new Color(r, g, b);
+        return new Color(r, g, b, color.getAlpha());
     }
 
     private static Color darken(Color color, float factor) {
         int r = Math.max(0, (int) (color.getRed() * (1 - factor)));
         int g = Math.max(0, (int) (color.getGreen() * (1 - factor)));
         int b = Math.max(0, (int) (color.getBlue() * (1 - factor)));
-        return new Color(r, g, b);
+        return new Color(r, g, b, color.getAlpha());
     }
 }

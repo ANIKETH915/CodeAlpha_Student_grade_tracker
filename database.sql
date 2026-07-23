@@ -1,6 +1,6 @@
 -- ============================================================
 -- Student Grade Tracker - MySQL Schema
--- CodeAlpha Java Internship - Task 1
+-- Academic Performance Management System
 -- MySQL 8+
 -- ============================================================
 
@@ -32,8 +32,9 @@ CREATE TABLE students (
 -- 2. subjects
 -- ------------------------------------------------------------
 CREATE TABLE subjects (
-    subject_id   INT          NOT NULL AUTO_INCREMENT,
-    subject_name VARCHAR(50)  NOT NULL,
+    subject_id    INT          NOT NULL AUTO_INCREMENT,
+    subject_name  VARCHAR(50)  NOT NULL,
+    display_order INT          NOT NULL DEFAULT 0,
     PRIMARY KEY (subject_id),
     UNIQUE KEY uk_subjects_name (subject_name)
 ) ENGINE=InnoDB;
@@ -83,14 +84,14 @@ CREATE TABLE student_results (
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
--- Seed subjects (fixed order used by the application)
+-- Seed subjects
 -- ------------------------------------------------------------
-INSERT INTO subjects (subject_id, subject_name) VALUES
-(1, 'Mathematics'),
-(2, 'Science'),
-(3, 'English'),
-(4, 'History'),
-(5, 'Computer');
+INSERT INTO subjects (subject_id, subject_name, display_order) VALUES
+(1, 'Mathematics', 1),
+(2, 'Science', 2),
+(3, 'English', 3),
+(4, 'History', 4),
+(5, 'Computer', 5);
 
 -- ------------------------------------------------------------
 -- Sample students

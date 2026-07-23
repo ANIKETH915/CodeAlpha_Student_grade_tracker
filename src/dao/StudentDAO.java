@@ -3,7 +3,7 @@ package dao;
 import db.DatabaseConnection;
 import model.Result;
 import model.Student;
-import util.Constants;
+import model.Subject;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -20,6 +20,7 @@ import java.util.Map;
 public class StudentDAO {
 
     private final ResultDAO resultDAO = new ResultDAO();
+    private final SubjectDAO subjectDAO = new SubjectDAO();
 
     public boolean exists(String studentId) throws SQLException {
         String sql = "SELECT 1 FROM students WHERE student_id = ?";
@@ -42,7 +43,8 @@ public class StudentDAO {
                 ps.setString(2, student.getStudentName());
                 ps.executeUpdate();
             }
-            insertMarks(conn, student.getStudentId(), student.getMarks());
+            List<Subject> subjects = subjectDAO.findAll(conn);
+            insertMarks(conn, student.getStudentId(), student.getMarks(), subjects);
             Result result = Result.fromMarks(student.getMarks());
             result.setStudentId(student.getStudentId());
             resultDAO.upsert(conn, result);
@@ -51,8 +53,7 @@ public class StudentDAO {
             conn.rollback();
             throw ex;
         } finally {
-            conn.setAutoCommit(true);
-            conn.close();
+            closeQuietly(conn);
         }
     }
 
@@ -62,7 +63,6 @@ public class StudentDAO {
             conn.setAutoCommit(false);
 
             if (!originalId.equalsIgnoreCase(student.getStudentId())) {
-                // ON UPDATE CASCADE will propagate ID change
                 String rename = "UPDATE students SET student_id = ?, student_name = ? WHERE student_id = ?";
                 try (PreparedStatement ps = conn.prepareStatement(rename)) {
                     ps.setString(1, student.getStudentId());
@@ -88,7 +88,8 @@ public class StudentDAO {
                 ps.setString(1, student.getStudentId());
                 ps.executeUpdate();
             }
-            insertMarks(conn, student.getStudentId(), student.getMarks());
+            List<Subject> subjects = subjectDAO.findAll(conn);
+            insertMarks(conn, student.getStudentId(), student.getMarks(), subjects);
 
             Result result = Result.fromMarks(student.getMarks());
             result.setStudentId(student.getStudentId());
@@ -98,8 +99,7 @@ public class StudentDAO {
             conn.rollback();
             throw ex;
         } finally {
-            conn.setAutoCommit(true);
-            conn.close();
+            closeQuietly(conn);
         }
     }
 
@@ -136,9 +136,6 @@ public class StudentDAO {
         }
     }
 
-    /**
-     * Filtered / sorted list. sortOption: Name, Percentage, Average, Highest Marks, Lowest Marks.
-     */
     public List<Student> search(String query, String gradeFilter, String statusFilter, String sortOption)
             throws SQLException {
         StringBuilder sql = new StringBuilder("""
@@ -151,8 +148,10 @@ public class StudentDAO {
         List<Object> params = new ArrayList<>();
 
         if (query != null && !query.isBlank()) {
-            sql.append(" AND (LOWER(s.student_id) LIKE ? OR LOWER(s.student_name) LIKE ?)");
+            sql.append(" AND (LOWER(s.student_id) LIKE ? OR LOWER(s.student_name) LIKE ?"
+                + " OR LOWER(IFNULL(r.grade,'')) LIKE ?)");
             String like = "%" + query.trim().toLowerCase() + "%";
+            params.add(like);
             params.add(like);
             params.add(like);
         }
@@ -224,8 +223,8 @@ public class StudentDAO {
             SELECT sub.subject_name, AVG(m.marks) AS avg_marks
             FROM subjects sub
             LEFT JOIN student_marks m ON sub.subject_id = m.subject_id
-            GROUP BY sub.subject_id, sub.subject_name
-            ORDER BY sub.subject_id
+            GROUP BY sub.subject_id, sub.subject_name, sub.display_order
+            ORDER BY sub.display_order ASC, sub.subject_id ASC
             """;
         Map<String, Double> map = new LinkedHashMap<>();
         try (Connection conn = DatabaseConnection.getConnection();
@@ -255,6 +254,24 @@ public class StudentDAO {
         return 0;
     }
 
+    /** Recompute aggregates for every student from current marks (after subject changes). */
+    public void recalculateAllResults(Connection conn) throws SQLException {
+        String idsSql = "SELECT student_id FROM students";
+        List<String> ids = new ArrayList<>();
+        try (PreparedStatement ps = conn.prepareStatement(idsSql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                ids.add(rs.getString(1));
+            }
+        }
+        for (String id : ids) {
+            double[] marks = loadMarks(conn, id);
+            Result result = Result.fromMarks(marks);
+            result.setStudentId(id);
+            resultDAO.upsert(conn, result);
+        }
+    }
+
     private List<Student> rankedLimit(int limit, boolean top) throws SQLException {
         String order = top ? "DESC" : "ASC";
         String sql = """
@@ -280,12 +297,19 @@ public class StudentDAO {
         return list;
     }
 
-    private void insertMarks(Connection conn, String studentId, double[] marks) throws SQLException {
+    private void insertMarks(Connection conn, String studentId, double[] marks, List<Subject> subjects)
+            throws SQLException {
+        if (subjects.isEmpty()) {
+            throw new SQLException("No subjects configured. Add subjects in Settings before saving students.");
+        }
+        if (marks == null || marks.length != subjects.size()) {
+            throw new SQLException("Mark count does not match configured subjects.");
+        }
         String sql = "INSERT INTO student_marks (student_id, subject_id, marks) VALUES (?, ?, ?)";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            for (int i = 0; i < Constants.SUBJECT_COUNT; i++) {
+            for (int i = 0; i < subjects.size(); i++) {
                 ps.setString(1, studentId);
-                ps.setInt(2, i + 1);
+                ps.setInt(2, subjects.get(i).getSubjectId());
                 ps.setDouble(3, marks[i]);
                 ps.addBatch();
             }
@@ -294,17 +318,22 @@ public class StudentDAO {
     }
 
     private double[] loadMarks(Connection conn, String studentId) throws SQLException {
-        double[] marks = new double[Constants.SUBJECT_COUNT];
-        String sql = """
-            SELECT subject_id, marks FROM student_marks
-            WHERE student_id = ? ORDER BY subject_id
-            """;
+        List<Subject> subjects = subjectDAO.findAll(conn);
+        double[] marks = new double[subjects.size()];
+        if (subjects.isEmpty()) {
+            return marks;
+        }
+        Map<Integer, Integer> idToIndex = new LinkedHashMap<>();
+        for (int i = 0; i < subjects.size(); i++) {
+            idToIndex.put(subjects.get(i).getSubjectId(), i);
+        }
+        String sql = "SELECT subject_id, marks FROM student_marks WHERE student_id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, studentId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    int idx = rs.getInt("subject_id") - 1;
-                    if (idx >= 0 && idx < marks.length) {
+                    Integer idx = idToIndex.get(rs.getInt("subject_id"));
+                    if (idx != null) {
                         marks[idx] = rs.getDouble("marks");
                     }
                 }
@@ -335,6 +364,23 @@ public class StudentDAO {
     private void assignRanks(List<Student> list) throws SQLException {
         for (Student s : list) {
             s.setRank(getRank(s.getStudentId()));
+        }
+    }
+
+    /** Restores autoCommit and always closes the connection. */
+    private static void closeQuietly(Connection conn) {
+        if (conn == null) {
+            return;
+        }
+        try {
+            conn.setAutoCommit(true);
+        } catch (SQLException e) {
+            System.err.println("[DB] Failed to restore autoCommit: " + e.getMessage());
+        }
+        try {
+            conn.close();
+        } catch (SQLException e) {
+            System.err.println("[DB] Failed to close connection: " + e.getMessage());
         }
     }
 }

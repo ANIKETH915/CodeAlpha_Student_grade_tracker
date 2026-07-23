@@ -1,0 +1,31 @@
+# Git
+# Build / IDE
+.idea/
+*.iml
+out/
+out_temp/
+build/
+dist/
+*.class
+*.jar
+!lib/*.jar
+
+# Local secrets — NEVER commit
+database.properties
+
+# Logs / temp
+*.log
+compile_log.txt
+compile_stderr.txt
+compile_check.bat
+sources.txt
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Packaging leftovers
+*.exe
+appimage/
+*.dmg

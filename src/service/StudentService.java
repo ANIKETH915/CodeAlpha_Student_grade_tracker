@@ -2,17 +2,15 @@ package service;
 
 import dao.ResultDAO;
 import dao.StudentDAO;
-import dao.SubjectDAO;
 import model.Student;
-import util.CSVExporter;
-import util.CSVImporter;
+import model.Subject;
+import util.CsvUtil;
 import util.Constants;
 import util.InputValidator;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -22,13 +20,29 @@ import java.util.Map;
 public class StudentService {
 
     private final StudentDAO studentDAO = new StudentDAO();
-    private final SubjectDAO subjectDAO = new SubjectDAO();
     private final ResultDAO resultDAO = new ResultDAO();
+    private final SubjectService subjectService = new SubjectService();
 
     private String currentSort = "Name";
 
     public void initialize() throws SQLException {
-        subjectDAO.ensureDefaults();
+        subjectService.initialize();
+    }
+
+    public SubjectService subjects() {
+        return subjectService;
+    }
+
+    public List<Subject> getSubjects() {
+        return subjectService.getSubjects();
+    }
+
+    public List<String> getSubjectNames() {
+        return subjectService.getSubjectNames();
+    }
+
+    public void reloadSubjects() throws SQLException {
+        subjectService.reloadCache();
     }
 
     public void setSortOption(String sortOption) {
@@ -42,7 +56,7 @@ public class StudentService {
     public void addStudent(String id, String name, String[] rawMarks) throws SQLException {
         InputValidator.validateStudentId(id);
         InputValidator.validateName(name);
-        double[] marks = InputValidator.parseMarks(rawMarks);
+        double[] marks = InputValidator.parseMarks(rawMarks, getSubjectNames());
         if (studentDAO.exists(id)) {
             throw new IllegalArgumentException("Student ID \"" + id + "\" already exists.");
         }
@@ -53,7 +67,7 @@ public class StudentService {
             throws SQLException {
         InputValidator.validateStudentId(id);
         InputValidator.validateName(name);
-        double[] marks = InputValidator.parseMarks(rawMarks);
+        double[] marks = InputValidator.parseMarks(rawMarks, getSubjectNames());
         if (!originalId.equalsIgnoreCase(id) && studentDAO.exists(id)) {
             throw new IllegalArgumentException("Student ID \"" + id + "\" already exists.");
         }
@@ -140,7 +154,7 @@ public class StudentService {
     }
 
     public void exportCsv(Path path) throws SQLException, IOException {
-        CSVExporter.exportStudents(getAllStudents(), path);
+        CsvUtil.exportStudents(getAllStudents(), getSubjectNames(), path);
     }
 
     public void backupCsv() throws SQLException, IOException {
@@ -151,30 +165,70 @@ public class StudentService {
         exportCsv(Path.of(Constants.DEFAULT_CSV));
     }
 
-    public int importCsv(Path path, boolean skipExisting) throws SQLException, IOException {
-        List<Student> loaded = CSVImporter.importStudents(path);
-        int added = 0;
-        for (Student s : loaded) {
-            if (studentDAO.exists(s.getStudentId())) {
-                if (skipExisting) {
+    public static class ImportSummary {
+        public int imported;
+        public int skipped;
+        public int invalid;
+        public long timeTakenMs;
+    }
+
+    public ImportSummary importCsv(Path path, boolean skipExisting) throws SQLException, IOException {
+        long startTime = System.currentTimeMillis();
+        ImportSummary summary = new ImportSummary();
+
+        List<String> subjectNames = getSubjectNames();
+        if (subjectNames.isEmpty()) {
+            throw new IOException("No subjects configured. Add subjects in Settings before importing.");
+        }
+
+        if (!java.nio.file.Files.exists(path)) {
+            throw new java.io.FileNotFoundException("File not found: " + path);
+        }
+
+        int required = 2 + subjectNames.size();
+
+        try (java.io.BufferedReader reader = java.nio.file.Files.newBufferedReader(path, java.nio.charset.StandardCharsets.UTF_8)) {
+            String line = reader.readLine(); // header
+            if (line == null) {
+                throw new IOException("CSV file is empty.");
+            }
+
+            while ((line = reader.readLine()) != null) {
+                line = line.trim();
+                if (line.isEmpty()) {
                     continue;
                 }
-                studentDAO.update(s.getStudentId(), s);
-            } else {
-                studentDAO.insert(s);
+
+                try {
+                    Student s = CsvUtil.parseLine(line, subjectNames, required);
+                    if (studentDAO.exists(s.getStudentId())) {
+                        if (skipExisting) {
+                            summary.skipped++;
+                            continue;
+                        }
+                        studentDAO.update(s.getStudentId(), s);
+                    } else {
+                        studentDAO.insert(s);
+                    }
+                    summary.imported++;
+                } catch (Exception ex) {
+                    summary.invalid++;
+                    System.err.println("Skipped invalid CSV row: " + line + ". Error: " + ex.getMessage());
+                }
             }
-            added++;
         }
-        return added;
+
+        summary.timeTakenMs = System.currentTimeMillis() - startTime;
+        return summary;
     }
 
     public void exportPdf(Student student, Path path) throws SQLException, IOException {
         int rank = getRank(student.getStudentId());
-        CSVExporter.exportReportPdf(student, rank, getStudentCount(), path);
+        CsvUtil.exportReportPdf(student, getSubjectNames(), rank, getStudentCount(), path);
     }
 
     public String buildReportCard(Student student) throws SQLException {
-        return CSVExporter.buildPlainReport(
-            student, getRank(student.getStudentId()), getStudentCount());
+        return CsvUtil.buildPlainReport(
+            student, getSubjectNames(), getRank(student.getStudentId()), getStudentCount());
     }
 }

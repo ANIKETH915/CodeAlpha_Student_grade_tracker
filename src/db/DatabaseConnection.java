@@ -1,17 +1,20 @@
 package db;
 
-import util.Constants;
-
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Properties;
 
 /**
  * Reusable JDBC connection factory.
- * Credentials are read from {@link util.Constants} (single source of truth).
+ * Credentials are loaded from database.properties in the project root.
  *
  * <p>Callers should always close connections with try-with-resources:</p>
  * <pre>{@code
@@ -22,15 +25,19 @@ public final class DatabaseConnection {
 
     private static final String DRIVER_CLASS = "com.mysql.cj.jdbc.Driver";
 
-    /** Server URL without a specific database (used for diagnostics / create-DB). */
-    private static final String SERVER_URL =
-        "jdbc:mysql://" + Constants.DB_HOST + ":" + Constants.DB_PORT
-            + "/?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC";
-
     private static volatile boolean driverLoaded;
     private static String driverError;
 
+    private static String dbUrl;
+    private static String dbUser;
+    private static String dbPassword;
+    private static String serverUrl;
+    private static String dbName;
+    private static boolean configLoaded;
+    private static String configError;
+
     static {
+        // 1. Load Driver
         try {
             Class.forName(DRIVER_CLASS);
             driverLoaded = true;
@@ -38,19 +45,54 @@ public final class DatabaseConnection {
             driverLoaded = false;
             driverError = e.getMessage();
         }
+
+        // 2. Load Configuration
+        File file = new File("database.properties");
+        if (!file.exists()) {
+            configLoaded = false;
+            configError = "Configuration file 'database.properties' is missing in the project root.\n"
+                + "Please create this file with db.url, db.user, and db.password properties.";
+        } else {
+            Properties props = new Properties();
+            try (InputStream is = new FileInputStream(file)) {
+                props.load(is);
+                dbUrl = props.getProperty("db.url");
+                dbUser = props.getProperty("db.user");
+                dbPassword = props.getProperty("db.password");
+                if (dbUrl == null || dbUser == null || dbPassword == null) {
+                    configLoaded = false;
+                    configError = "Configuration file 'database.properties' is invalid.\n"
+                        + "Make sure db.url, db.user, and db.password properties are all defined.";
+                } else {
+                    configLoaded = true;
+                    serverUrl = getServerUrl(dbUrl);
+                    dbName = getDbName(dbUrl);
+                }
+            } catch (IOException e) {
+                configLoaded = false;
+                configError = "Failed to read 'database.properties': " + e.getMessage();
+            }
+        }
     }
 
     private DatabaseConnection() {
     }
 
+    public static String getHost() { return getHost(dbUrl); }
+    public static String getPort() { return getPort(dbUrl); }
+    public static String getDbName() { return dbName; }
+    public static String getUser() { return dbUser; }
+
     /**
-     * Opens a connection to {@link Constants#DB_NAME}.
+     * Opens a connection to the configured database.
      * Caller must close the connection (try-with-resources).
      */
     public static Connection getConnection() throws SQLException {
         ensureDriverLoaded();
-        return DriverManager.getConnection(
-            Constants.DB_URL, Constants.DB_USER, Constants.DB_PASSWORD);
+        if (!configLoaded) {
+            throw new SQLException(configError, "CONFIG");
+        }
+        return DriverManager.getConnection(dbUrl, dbUser, dbPassword);
     }
 
     /**
@@ -72,22 +114,30 @@ public final class DatabaseConnection {
             return result;
         }
 
+        if (!configLoaded) {
+            result.success = false;
+            result.sqlState = "CONFIG";
+            result.message = configError;
+            System.err.println("[DB] Config error: " + configError);
+            return result;
+        }
+
         // 1) Authenticate against the MySQL server (no database selected yet)
         try (Connection serverConn = DriverManager.getConnection(
-                SERVER_URL, Constants.DB_USER, Constants.DB_PASSWORD)) {
+                serverUrl, dbUser, dbPassword)) {
 
             result.serverReachable = true;
             System.out.println("[DB] Connected to MySQL server at "
-                + Constants.DB_HOST + ":" + Constants.DB_PORT);
+                + getHost(dbUrl) + ":" + getPort(dbUrl));
 
             // 2) Ensure database exists
-            if (!databaseExists(serverConn, Constants.DB_NAME)) {
-                System.out.println("[DB] Database '" + Constants.DB_NAME
+            if (!databaseExists(serverConn, dbName)) {
+                System.out.println("[DB] Database '" + dbName
                     + "' not found — creating it...");
-                createDatabase(serverConn, Constants.DB_NAME);
+                createDatabase(serverConn, dbName);
                 result.databaseCreated = true;
             } else {
-                System.out.println("[DB] Database '" + Constants.DB_NAME + "' found.");
+                System.out.println("[DB] Database '" + dbName + "' found.");
             }
         } catch (SQLException e) {
             e.printStackTrace(System.err);
@@ -104,8 +154,8 @@ public final class DatabaseConnection {
             ensureCoreSchema(dbConn);
             result.success = true;
             result.message = result.databaseCreated
-                ? "Connected. Database '" + Constants.DB_NAME + "' was created and initialized."
-                : "Connected to MySQL database '" + Constants.DB_NAME + "'.";
+                ? "Connected. Database '" + dbName + "' was created and initialized."
+                : "Connected to MySQL database '" + dbName + "'.";
             System.out.println("[DB] " + result.message);
             return result;
         } catch (SQLException e) {
@@ -117,12 +167,6 @@ public final class DatabaseConnection {
             result.message = explainDatabaseError(e);
             return result;
         }
-    }
-
-    /** @deprecated Prefer {@link #connectWithDiagnostics()} for startup. */
-    @Deprecated
-    public static boolean testConnection() {
-        return connectWithDiagnostics().success;
     }
 
     private static void ensureDriverLoaded() throws SQLException {
@@ -170,12 +214,32 @@ public final class DatabaseConnection {
 
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS subjects (
-                    subject_id   INT          NOT NULL AUTO_INCREMENT,
-                    subject_name VARCHAR(50)  NOT NULL,
+                    subject_id    INT          NOT NULL AUTO_INCREMENT,
+                    subject_name  VARCHAR(50)  NOT NULL,
+                    display_order INT          NOT NULL DEFAULT 0,
                     PRIMARY KEY (subject_id),
                     UNIQUE KEY uk_subjects_name (subject_name)
                 ) ENGINE=InnoDB
                 """);
+
+            // Migrate existing DBs that lack display_order
+            try {
+                st.executeUpdate("ALTER TABLE subjects ADD COLUMN display_order INT NOT NULL DEFAULT 0");
+            } catch (SQLException ignored) {
+                // column already exists
+            }
+            // Backfill order only for rows still at default 0
+            try (ResultSet check = st.executeQuery(
+                    "SELECT COUNT(*) FROM subjects WHERE display_order = 0")) {
+                check.next();
+                int zeros = check.getInt(1);
+                try (ResultSet total = st.executeQuery("SELECT COUNT(*) FROM subjects")) {
+                    total.next();
+                    if (zeros > 0 && zeros == total.getInt(1)) {
+                        st.executeUpdate("UPDATE subjects SET display_order = subject_id");
+                    }
+                }
+            }
 
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS student_marks (
@@ -225,11 +289,12 @@ public final class DatabaseConnection {
              ResultSet rs = ps.executeQuery()) {
             rs.next();
             if (rs.getInt(1) == 0) {
-                String insert = "INSERT INTO subjects (subject_id, subject_name) VALUES (?, ?)";
+                String insert = "INSERT INTO subjects (subject_name, display_order) VALUES (?, ?)";
                 try (PreparedStatement ips = conn.prepareStatement(insert)) {
-                    for (int i = 0; i < Constants.SUBJECT_NAMES.length; i++) {
-                        ips.setInt(1, i + 1);
-                        ips.setString(2, Constants.SUBJECT_NAMES[i]);
+                    String[] defaultSubjects = {"Mathematics", "Science", "English", "History", "Computer"};
+                    for (int i = 0; i < defaultSubjects.length; i++) {
+                        ips.setString(1, defaultSubjects[i]);
+                        ips.setInt(2, i + 1);
                         ips.addBatch();
                     }
                     ips.executeBatch();
@@ -252,9 +317,9 @@ public final class DatabaseConnection {
 
         if (code == 1045 || msg.toLowerCase().contains("access denied")) {
             return "MySQL rejected the username or password (Access denied).\n\n"
-                + "Configured user : " + Constants.DB_USER + "\n"
-                + "Host / port     : " + Constants.DB_HOST + ":" + Constants.DB_PORT + "\n\n"
-                + "Fix: Update DB_USER / DB_PASSWORD in util.Constants.java\n"
+                + "Configured user : " + dbUser + "\n"
+                + "Host / port     : " + getHost(dbUrl) + ":" + getPort(dbUrl) + "\n\n"
+                + "Fix: Update credentials in database.properties\n"
                 + "to match your MySQL root (or app) account.\n\n"
                 + "SQLException: " + msg;
         }
@@ -262,7 +327,7 @@ public final class DatabaseConnection {
                 || msg.contains("Connection refused")
                 || msg.contains("connect timed out"))) {
             return "Cannot reach MySQL server — service may be stopped.\n\n"
-                + "Target: " + Constants.DB_HOST + ":" + Constants.DB_PORT + "\n\n"
+                + "Target: " + getHost(dbUrl) + ":" + getPort(dbUrl) + "\n\n"
                 + "Fix (Windows):\n"
                 + "  1. Open Services (services.msc)\n"
                 + "  2. Start 'MySQL80' (or your MySQL service)\n"
@@ -270,8 +335,8 @@ public final class DatabaseConnection {
                 + "SQLException: " + msg;
         }
         return "Failed to connect to MySQL server.\n\n"
-            + "URL      : " + SERVER_URL + "\n"
-            + "User     : " + Constants.DB_USER + "\n"
+            + "URL      : " + serverUrl + "\n"
+            + "User     : " + dbUser + "\n"
             + "SQLState : " + e.getSQLState() + "\n"
             + "ErrorCode: " + code + "\n\n"
             + "SQLException: " + msg;
@@ -282,18 +347,69 @@ public final class DatabaseConnection {
         String msg = e.getMessage() == null ? "" : e.getMessage();
 
         if (code == 1049 || msg.toLowerCase().contains("unknown database")) {
-            return "Database '" + Constants.DB_NAME + "' does not exist.\n\n"
-                + "Fix: Import the schema script:\n"
-                + "  mysql -u root -p < database/database.sql\n"
-                + "Or re-run the app (it can auto-create an empty schema).\n\n"
+            return "Database '" + dbName + "' does not exist.\n\n"
+                + "Fix: The application will automatically create an empty schema on next run.\n\n"
                 + "SQLException: " + msg;
         }
-        return "Connected to MySQL server, but failed opening database '"
-            + Constants.DB_NAME + "'.\n\n"
-            + "JDBC URL : " + Constants.DB_URL + "\n"
+        return "Connected to MySQL server, but failed opening database '" + dbName + "'.\n\n"
+            + "JDBC URL : " + dbUrl + "\n"
             + "SQLState : " + e.getSQLState() + "\n"
             + "ErrorCode: " + code + "\n\n"
             + "SQLException: " + msg;
+    }
+
+    private static String getServerUrl(String dbUrl) {
+        if (dbUrl == null) return "";
+        int schemeEnd = dbUrl.indexOf("//");
+        if (schemeEnd == -1) return dbUrl;
+        int dbStart = dbUrl.indexOf("/", schemeEnd + 2);
+        if (dbStart == -1) dbStart = dbUrl.indexOf("?", schemeEnd + 2);
+        if (dbStart == -1) return dbUrl;
+        int queryStart = dbUrl.indexOf("?", dbStart);
+        String query = queryStart != -1 ? dbUrl.substring(queryStart) : "";
+        return dbUrl.substring(0, dbStart + 1) + query;
+    }
+
+    private static String getDbName(String dbUrl) {
+        if (dbUrl == null) return "student_grade_tracker";
+        try {
+            int schemeEnd = dbUrl.indexOf("//");
+            if (schemeEnd == -1) return "student_grade_tracker";
+            int dbStart = dbUrl.indexOf("/", schemeEnd + 2);
+            if (dbStart == -1) return "student_grade_tracker";
+            int queryStart = dbUrl.indexOf("?", dbStart);
+            return queryStart != -1 ? dbUrl.substring(dbStart + 1, queryStart) : dbUrl.substring(dbStart + 1);
+        } catch (Exception e) {
+            return "student_grade_tracker";
+        }
+    }
+
+    private static String getHost(String dbUrl) {
+        try {
+            int schemeEnd = dbUrl.indexOf("//");
+            if (schemeEnd == -1) return "localhost";
+            int dbStart = dbUrl.indexOf("/", schemeEnd + 2);
+            if (dbStart == -1) dbStart = dbUrl.indexOf("?", schemeEnd + 2);
+            String hostPort = dbStart != -1 ? dbUrl.substring(schemeEnd + 2, dbStart) : dbUrl.substring(schemeEnd + 2);
+            int colon = hostPort.indexOf(":");
+            return colon != -1 ? hostPort.substring(0, colon) : hostPort;
+        } catch (Exception e) {
+            return "localhost";
+        }
+    }
+
+    private static String getPort(String dbUrl) {
+        try {
+            int schemeEnd = dbUrl.indexOf("//");
+            if (schemeEnd == -1) return "3306";
+            int dbStart = dbUrl.indexOf("/", schemeEnd + 2);
+            if (dbStart == -1) dbStart = dbUrl.indexOf("?", schemeEnd + 2);
+            String hostPort = dbStart != -1 ? dbUrl.substring(schemeEnd + 2, dbStart) : dbUrl.substring(schemeEnd + 2);
+            int colon = hostPort.indexOf(":");
+            return colon != -1 ? hostPort.substring(colon + 1) : "3306";
+        } catch (Exception e) {
+            return "3306";
+        }
     }
 
     /**

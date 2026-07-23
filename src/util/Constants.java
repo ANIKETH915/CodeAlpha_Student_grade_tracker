@@ -1,8 +1,8 @@
 package util;
 
 /**
- * Application-wide constants including JDBC credentials (single source of truth).
- * Update DB_USER / DB_PASSWORD to match your local MySQL installation.
+ * Application-wide constants (branding, grading rules, default data paths).
+ * Database credentials live in {@code database.properties} — never hardcode them here.
  */
 public final class Constants {
 
@@ -10,30 +10,33 @@ public final class Constants {
     }
 
     public static final String APP_NAME = "Student Grade Tracker";
-    public static final String APP_VERSION = "v3.0.0";
-    public static final String APP_SUBTITLE = "CodeAlpha Java Programming Internship  •  Task 1";
+    public static final String APP_VERSION = "v1.0.0";
+    public static final String APP_SUBTITLE = "Academic Performance Management System";
+    public static final String APP_FOOTER = "Built with Java Swing | JDBC | MySQL";
+    public static final String APP_AUTHOR = "Aniketh";
+    public static final String APP_GITHUB = "https://github.com/ANIKETH915/StudentGradeTracker";
 
-    // ---- JDBC (edit these for your machine) ----
-    public static final String DB_HOST = "localhost";
-    public static final String DB_PORT = "3306";
-    public static final String DB_NAME = "student_grade_tracker";
-    public static final String DB_USER = "root";
-    public static final String DB_PASSWORD = "Aniketh@223";
-    public static final String DB_URL =
-        "jdbc:mysql://" + DB_HOST + ":" + DB_PORT + "/" + DB_NAME
-            + "?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC";
 
-    public static final String[] SUBJECT_NAMES = {
+    /** Default subjects seeded only when the subjects table is empty. */
+    public static final String[] DEFAULT_SUBJECT_NAMES = {
         "Mathematics", "Science", "English", "History", "Computer"
     };
-    public static final String[] SUBJECT_ICONS = {"∑", "⚗", "✎", "🏛", "💻"};
+
     public static final double MAX_MARKS_PER_SUBJECT = 100.0;
-    public static final int SUBJECT_COUNT = SUBJECT_NAMES.length;
-    public static final double MAX_TOTAL = SUBJECT_COUNT * MAX_MARKS_PER_SUBJECT;
 
     public static final String[] GRADE_ORDER = {"A+", "A", "B+", "B", "C", "D", "F"};
     public static final double PASS_PERCENTAGE = 40.0;
 
-    public static final String DEFAULT_CSV = "students_data.csv";
-    public static final String BACKUP_CSV = "students_backup.csv";
+    private static final String APP_DIR_PATH;
+    static {
+        String userHome = System.getProperty("user.home");
+        java.io.File docsDir = new java.io.File(userHome, "Documents");
+        java.io.File appDir = new java.io.File(docsDir, "Student Grade Tracker");
+        if (!appDir.exists()) {
+            appDir.mkdirs();
+        }
+        APP_DIR_PATH = appDir.getAbsolutePath();
+    }
+    public static final String DEFAULT_CSV = APP_DIR_PATH + java.io.File.separator + "students_data.csv";
+    public static final String BACKUP_CSV = APP_DIR_PATH + java.io.File.separator + "students_backup.csv";
 }

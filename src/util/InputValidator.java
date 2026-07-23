@@ -1,5 +1,7 @@
 package util;
 
+import java.util.List;
+
 /**
  * Validates student form and CSV inputs.
  */
@@ -28,6 +30,16 @@ public final class InputValidator {
         }
     }
 
+    public static void validateSubjectName(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Subject name is required.");
+        }
+        String trimmed = name.trim();
+        if (trimmed.length() < 2 || trimmed.length() > 50) {
+            throw new IllegalArgumentException("Subject name must be 2–50 characters.");
+        }
+    }
+
     public static double parseMark(String raw, String subject) {
         if (raw == null || raw.isBlank()) {
             throw new IllegalArgumentException(subject + " marks are required.");
@@ -44,13 +56,16 @@ public final class InputValidator {
         }
     }
 
-    public static double[] parseMarks(String[] rawMarks) {
-        if (rawMarks == null || rawMarks.length != Constants.SUBJECT_COUNT) {
+    public static double[] parseMarks(String[] rawMarks, List<String> subjectNames) {
+        if (subjectNames == null || subjectNames.isEmpty()) {
+            throw new IllegalArgumentException("No subjects configured. Add subjects in Settings.");
+        }
+        if (rawMarks == null || rawMarks.length != subjectNames.size()) {
             throw new IllegalArgumentException("All subject marks are required.");
         }
-        double[] marks = new double[Constants.SUBJECT_COUNT];
-        for (int i = 0; i < Constants.SUBJECT_COUNT; i++) {
-            marks[i] = parseMark(rawMarks[i], Constants.SUBJECT_NAMES[i]);
+        double[] marks = new double[subjectNames.size()];
+        for (int i = 0; i < subjectNames.size(); i++) {
+            marks[i] = parseMark(rawMarks[i], subjectNames.get(i));
         }
         return marks;
     }

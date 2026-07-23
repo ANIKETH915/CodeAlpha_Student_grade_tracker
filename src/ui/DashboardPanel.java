@@ -1,20 +1,25 @@
 package ui;
 
 import model.Student;
+import model.Subject;
 import service.StudentService;
 import util.Constants;
 
 import javax.swing.JPanel;
+import javax.swing.JSplitPane;
 import javax.swing.border.EmptyBorder;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
- * Main dashboard body: form | table+details | analytics.
+ * Main dashboard body with resizable splits (form | records+details | analytics).
  */
+@SuppressWarnings({"serial", "this-escape"})
 public class DashboardPanel extends JPanel {
 
     private final AppTheme theme;
@@ -23,40 +28,74 @@ public class DashboardPanel extends JPanel {
     private final StudentTablePanel tablePanel;
     private final StatisticsPanel statisticsPanel;
     private final AnalyticsPanel analyticsPanel;
+    private final JSplitPane mainSplit;
+    private final JSplitPane centerSplit;
+    private final JSplitPane rightSplit;
 
     private String searchQuery = "";
     private String gradeFilter = "All Grades";
     private String statusFilter = "All Status";
+    private Consumer<Student> externalSelectionHook;
 
     public DashboardPanel(AppTheme theme, StudentService service) {
         this.theme = theme;
         this.service = service;
         setOpaque(false);
-        setLayout(new BorderLayout(12, 12));
-        setBorder(new EmptyBorder(12, 12, 8, 12));
+        setLayout(new BorderLayout());
+        setBorder(new EmptyBorder(10, 12, 8, 12));
 
         formPanel = new StudentFormPanel(theme);
         tablePanel = new StudentTablePanel(theme);
         statisticsPanel = new StatisticsPanel(theme);
         analyticsPanel = new AnalyticsPanel(theme);
 
-        JPanel center = new JPanel(new BorderLayout(0, 12));
-        center.setOpaque(false);
-        center.add(tablePanel, BorderLayout.CENTER);
-        center.add(statisticsPanel, BorderLayout.SOUTH);
+        centerSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tablePanel, statisticsPanel);
+        centerSplit.setResizeWeight(0.50);
+        centerSplit.setContinuousLayout(true);
+        centerSplit.setOneTouchExpandable(false);
+        centerSplit.setBorder(null);
+        centerSplit.setDividerSize(8);
 
-        add(formPanel, BorderLayout.WEST);
-        add(center, BorderLayout.CENTER);
-        add(analyticsPanel, BorderLayout.EAST);
+        rightSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, centerSplit, analyticsPanel);
+        rightSplit.setResizeWeight(0.78);
+        rightSplit.setContinuousLayout(true);
+        rightSplit.setBorder(null);
+        rightSplit.setDividerSize(8);
 
-        tablePanel.setSelectionListener(student -> {
-            formPanel.loadStudent(student);
-            statisticsPanel.showStudent(student);
-        });
+        mainSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, formPanel, rightSplit);
+        mainSplit.setResizeWeight(0.22);
+        mainSplit.setContinuousLayout(true);
+        mainSplit.setBorder(null);
+        mainSplit.setDividerSize(8);
+
+        styleSplit(mainSplit);
+        styleSplit(rightSplit);
+        styleSplit(centerSplit);
+
+        add(mainSplit, BorderLayout.CENTER);
+
+        tablePanel.setSelectionListener(this::loadStudentEverywhere);
     }
 
     public StudentFormPanel getFormPanel() {
         return formPanel;
+    }
+
+    public StudentTablePanel getTablePanel() {
+        return tablePanel;
+    }
+
+    public void setRowActionListener(StudentTablePanel.RowActionListener listener) {
+        tablePanel.setRowActionListener(listener);
+    }
+
+    public void setExternalSelectionHook(Consumer<Student> hook) {
+        this.externalSelectionHook = hook;
+    }
+
+    public void applySubjects(List<Subject> subjects) {
+        formPanel.setSubjects(subjects);
+        statisticsPanel.setSubjects(subjects);
     }
 
     public void setFilters(String query, String grade, String status) {
@@ -83,10 +122,7 @@ public class DashboardPanel extends JPanel {
         if (total > 0) {
             dist.putAll(service.getGradeDistribution());
         }
-        Map<String, Double> subjectAvg = total == 0
-            ? Map.of() : new LinkedHashMap<>(service.getSubjectAverages());
-        List<Student> top = total == 0 ? Collections.emptyList() : service.getTopPerformers(3);
-        List<Student> bottom = total == 0 ? Collections.emptyList() : service.getBottomPerformers(3);
+        Map<String, Double> subjectAvg = new LinkedHashMap<>(service.getSubjectAverages());
 
         analyticsPanel.updateStats(
             total,
@@ -94,15 +130,15 @@ public class DashboardPanel extends JPanel {
             service.getHighestScorer(),
             service.getLowestScorer(),
             dist,
-            subjectAvg,
-            top,
-            bottom,
-            service.buildPerformanceSummary()
+            subjectAvg
         );
-        applyTheme();
     }
 
     public void applyTheme() {
+        setBackground(theme.background);
+        styleSplit(mainSplit);
+        styleSplit(rightSplit);
+        styleSplit(centerSplit);
         formPanel.applyTheme();
         tablePanel.applyTheme();
         statisticsPanel.applyTheme();
@@ -111,6 +147,50 @@ public class DashboardPanel extends JPanel {
 
     public void clearDetails() {
         statisticsPanel.clear();
+    }
+
+    public void selectAndShow(Student student) {
+        if (student == null) return;
+        if (!tablePanel.selectStudentById(student.getStudentId())) {
+            loadStudentEverywhere(student);
+        }
+    }
+
+    private void loadStudentEverywhere(Student student) {
+        if (student == null) return;
+        formPanel.loadStudent(student);
+        statisticsPanel.showStudent(student);
+        if (externalSelectionHook != null) {
+            externalSelectionHook.accept(student);
+        }
+    }
+
+    private void styleSplit(JSplitPane split) {
+        split.setBackground(theme.background);
+        split.setOpaque(false);
+        final Color dividerColor = theme.border;
+        split.setUI(new javax.swing.plaf.basic.BasicSplitPaneUI() {
+            @Override
+            public javax.swing.plaf.basic.BasicSplitPaneDivider createDefaultDivider() {
+                return new javax.swing.plaf.basic.BasicSplitPaneDivider(this) {
+                    @Override
+                    public void setBorder(javax.swing.border.Border b) { }
+                    @Override
+                    public void paint(java.awt.Graphics g) {
+                        g.setColor(theme.background);
+                        g.fillRect(0, 0, getWidth(), getHeight());
+                        g.setColor(dividerColor);
+                        if (orientation == JSplitPane.HORIZONTAL_SPLIT) {
+                            int x = getWidth() / 2;
+                            g.drawLine(x, 8, x, getHeight() - 8);
+                        } else {
+                            int y = getHeight() / 2;
+                            g.drawLine(8, y, getWidth() - 8, y);
+                        }
+                    }
+                };
+            }
+        });
     }
 
     private static Map<String, Integer> emptyGradeMap() {

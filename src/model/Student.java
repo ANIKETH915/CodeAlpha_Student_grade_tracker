@@ -1,12 +1,11 @@
 package model;
 
-import util.Constants;
-
 import java.sql.Timestamp;
 import java.util.Arrays;
 
 /**
  * Domain model combining student identity, subject marks, and computed result.
+ * Marks array length follows the current subject catalog (display order).
  */
 public class Student {
 
@@ -18,14 +17,14 @@ public class Student {
     private int rank;
 
     public Student() {
-        this.marks = new double[Constants.SUBJECT_COUNT];
+        this.marks = new double[0];
     }
 
     public Student(String studentId, String studentName, double[] marks) {
         this.studentId = studentId;
         this.studentName = studentName;
-        this.marks = Arrays.copyOf(marks, Constants.SUBJECT_COUNT);
-        this.result = Result.fromMarks(marks);
+        this.marks = marks == null ? new double[0] : Arrays.copyOf(marks, marks.length);
+        this.result = Result.fromMarks(this.marks);
     }
 
     public String getStudentId() {
@@ -44,14 +43,6 @@ public class Student {
         this.studentName = studentName;
     }
 
-    /** Alias used by UI layers expecting getName(). */
-    public String getName() {
-        return studentName;
-    }
-
-    public void setName(String name) {
-        this.studentName = name;
-    }
 
     public Timestamp getCreatedAt() {
         return createdAt;
@@ -66,11 +57,14 @@ public class Student {
     }
 
     public void setMarks(double[] marks) {
-        this.marks = Arrays.copyOf(marks, Constants.SUBJECT_COUNT);
+        this.marks = marks == null ? new double[0] : Arrays.copyOf(marks, marks.length);
         this.result = Result.fromMarks(this.marks);
     }
 
     public double getMark(int index) {
+        if (index < 0 || index >= marks.length) {
+            return 0;
+        }
         return marks[index];
     }
 
@@ -121,9 +115,6 @@ public class Student {
         return getResult().getStatus();
     }
 
-    public void recalculate() {
-        this.result = Result.fromMarks(marks);
-    }
 
     @Override
     public String toString() {

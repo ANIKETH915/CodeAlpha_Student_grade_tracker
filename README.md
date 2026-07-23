@@ -1,37 +1,45 @@
-# CodeAlpha Student Grade Tracker
+# Student Grade Tracker
 
-Professional **Java Swing + JDBC/MySQL** desktop application for managing student grades.
+**Academic Performance Management System**
 
-**CodeAlpha Java Programming Internship — Task 1**
+A professional desktop application for managing student records, subject marks, and academic performance analytics — built with **Java Swing**, **JDBC**, and **MySQL**.
 
----
-
-## Project Description
-
-Student Grade Tracker is a resume-ready desktop app that stores students, subject marks, and computed results in a normalized MySQL database. The UI is a modern dashboard with live search, analytics charts (Java2D), CSV import/export, printing, and PDF report cards — built with **Core Java only** (no Spring, Hibernate, or JavaFX).
+Ideal for portfolios, academic projects, and local school/college grade tracking.
 
 ---
 
 ## Features
 
-- Add / Update / Delete students (MySQL via JDBC `PreparedStatement`)
-- Auto-calculate total, average, percentage, highest/lowest, grade, pass/fail, rank
-- Live search by ID or name; filter by grade and Pass/Fail
-- Sort by Name, Percentage, Average, Highest/Lowest Marks
-- Dashboard analytics: class average, top/bottom performers, grade doughnut chart, subject averages
-- Export / Import CSV, Save, Backup
-- Print report card + Save PDF (pure Java, no PDF libraries)
-- Dark / Light mode, keyboard shortcuts, tooltips
-- Confirmation, success, and error dialogs
+- **Student Management** — Add, update, delete, and browse student records
+- **Dynamic Subject Management** — Configure subjects from Settings (add, rename, reorder, delete)
+- **Analytics Dashboard** — Class average, pass/fail rates, high/low scorers, and more
+- **Grade Distribution Charts** — Visual doughnut chart of grade bands
+- **Subject Performance** — Average marks per subject with progress visuals
+- **CSV Import** — Load student data with a detailed import summary
+- **CSV Export** — Export records and backups to your Documents folder
+- **PDF Report Generation** — Generate printable report cards (pure Java)
+- **Dark Mode** — Light and dark themes
+- **Settings** — General, subjects, theme, database info, import/export, about
+- **Help Center** — Getting started, FAQ, and keyboard shortcuts
+- **Search & Filter** — Instant search by ID, name, or grade; filter by status
 
 ---
 
 ## Screenshots
 
-> Placeholder — add screenshots after running locally:
->
-> `docs/screenshots/dashboard-light.png`
-> `docs/screenshots/dashboard-dark.png`
+> Add real screenshots under `screenshots/` after running the app locally.
+
+### Dashboard
+
+![Dashboard](screenshots/dashboard.png)
+
+### Student Details
+
+![Student Details](screenshots/student-details.png)
+
+### Analytics
+
+![Analytics](screenshots/analytics.png)
 
 ---
 
@@ -39,99 +47,161 @@ Student Grade Tracker is a resume-ready desktop app that stores students, subjec
 
 | Layer | Technology |
 |-------|------------|
-| UI | Java Swing |
-| Language | Java 17+ |
+| Language | Java 21+ (tested on JDK 23) |
+| UI | Java Swing (Metal Look & Feel) |
 | Database | MySQL 8+ |
-| Access | JDBC |
-| Architecture | MVC (model / dao / service / ui) |
+| Access | JDBC (`mysql-connector-j`) |
+| Charts | Custom Java2D rendering |
+| Architecture | MVC (`model` / `dao` / `service` / `ui`) |
+
+> This project uses **Core Java only** — no Spring, Hibernate, JavaFX, JFreeChart, or FlatLaf.
 
 ---
 
-## Database Setup
+## Project Structure
 
-1. Install **MySQL 8+** and start the service.
-2. Open MySQL Workbench or CLI.
-3. Run the schema script:
+```
+StudentGradeTracker/
+├── src/
+│   ├── Main.java                 # Application entry point
+│   ├── db/                       # JDBC connection + schema bootstrap
+│   ├── model/                    # Student, Subject, Result
+│   ├── dao/                      # Data access (PreparedStatement)
+│   ├── service/                  # Business logic facade
+│   ├── ui/                       # Swing panels, dialogs, theme
+│   └── util/                     # Constants, CSV/PDF helpers, validation
+├── database/
+│   └── database.sql              # Schema + optional sample data
+├── lib/
+│   └── mysql-connector-j-8.4.0.jar
+├── screenshots/                  # README screenshot placeholders
+├── dist/                         # Build output (JAR / installer)
+├── database.properties.example   # Template for local DB credentials
+├── LICENSE
+└── README.md
+```
+
+---
+
+## Installation
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/ANIKETH915/StudentGradeTracker.git
+cd StudentGradeTracker
+```
+
+### 2. Configure database credentials
+
+Copy the example file and edit it with your MySQL username and password:
+
+```bash
+copy database.properties.example database.properties
+```
+
+```properties
+db.url=jdbc:mysql://localhost:3306/student_grade_tracker?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+db.user=root
+db.password=YOUR_PASSWORD_HERE
+```
+
+**Never commit `database.properties`** — it is git-ignored.
+
+### 3. Create the database
+
+Start MySQL, then either:
 
 ```bash
 mysql -u root -p < database/database.sql
 ```
 
-Or in MySQL Workbench: **File → Run SQL Script →** `database/database.sql`
+Or launch the app — it can create an empty schema automatically when the server is reachable.
 
-This creates:
+### 4. Add the JDBC library in your IDE
 
-- Database: `student_grade_tracker`
-- Tables: `students`, `subjects`, `student_marks`, `student_results`
-- Foreign keys with `ON DELETE CASCADE`
-- Indexes + sample data
+IntelliJ: **File → Project Structure → Libraries → +** → add `lib/mysql-connector-j-8.4.0.jar`.
 
 ---
 
-## Configure JDBC
+## How to Build
 
-Edit credentials in one place:
+From the project root (PowerShell or Command Prompt):
 
-`src/util/Constants.java`
-
-```java
-public static final String DB_USER = "root";
-public static final String DB_PASSWORD = "your_password";
+```bat
+build.bat
 ```
 
-Default URL:
+Or manually:
 
-`jdbc:mysql://localhost:3306/student_grade_tracker?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC`
+```bat
+mkdir build\classes dist\input
+dir /s /b src\*.java > sources.txt
+javac -encoding UTF-8 -cp lib\mysql-connector-j-8.4.0.jar -d build\classes @sources.txt
+copy /Y lib\mysql-connector-j-8.4.0.jar dist\input\
+jar --create --file dist\input\StudentGradeTracker.jar --manifest META-INF\MANIFEST.MF -C build\classes .
+copy /Y dist\input\StudentGradeTracker.jar dist\StudentGradeTracker.jar
+```
+
+Optional Windows installer (requires JDK `jpackage`):
+
+```bat
+build.bat installer
+```
+
+Artifacts appear under `dist/`.
 
 ---
 
-## How To Run
+## How to Run
 
-### IntelliJ IDEA
+### From an IDE
 
-1. Open the project folder.
-2. Ensure `src` is a Sources Root.
-3. Confirm `lib/mysql-connector-j-8.4.0.jar` is on the module classpath (already in `.iml`).
-4. Import `database/database.sql`.
-5. Set DB password in `Constants.java`.
-6. Run `Main.java`.
+1. Open the project in IntelliJ IDEA (or similar).
+2. Ensure `database.properties` exists in the **working directory** (project root).
+3. Ensure the MySQL connector is on the classpath.
+4. Run `Main`.
 
-### Command Line
+### From the JAR
 
-```bash
-javac -encoding UTF-8 -cp "lib/mysql-connector-j-8.4.0.jar" -d out ^
-  src/Main.java src/model/*.java src/dao/*.java src/db/*.java ^
-  src/service/*.java src/util/*.java src/ui/*.java
-
-java -cp "out;lib/mysql-connector-j-8.4.0.jar" Main
+```bat
+cd dist\input
+copy ..\..\database.properties .
+java -jar StudentGradeTracker.jar
 ```
 
-(On macOS/Linux use `:` instead of `;` in `-cp`.)
+Or from `dist/` if you keep `lib/` next to the JAR matching the manifest `Class-Path`.
+
+### Windows installer
+
+If you downloaded **StudentGradeTracker-Setup.exe** from [GitHub Releases](https://github.com/ANIKETH915/StudentGradeTracker/releases):
+
+1. Run the installer.
+2. Place a valid `database.properties` beside the installed app (or in the working directory used at launch).
+3. Ensure MySQL is running.
+
+Developers can use the portable **StudentGradeTracker.jar** from the same release.
 
 ---
 
-## Folder Structure
+## Download
+
+| Audience | Artifact |
+|----------|----------|
+| Windows end users | Installer from [GitHub Releases](https://github.com/ANIKETH915/StudentGradeTracker/releases) |
+| Developers | `StudentGradeTracker.jar` + `mysql-connector-j` + `database.properties` |
+
+---
+
+## Default data folder
+
+CSV save / backup files are written to:
 
 ```
-Student_grade_tracker/
-├── database/
-│   └── database.sql
-├── database.sql
-├── lib/
-│   └── mysql-connector-j-8.4.0.jar
-├── src/
-│   ├── Main.java
-│   ├── model/          Student, Subject, Result
-│   ├── dao/            StudentDAO, SubjectDAO, ResultDAO
-│   ├── db/             DatabaseConnection
-│   ├── service/        StudentService
-│   ├── util/           Constants, GradeCalculator, InputValidator,
-│   │                   CSVExporter, CSVImporter
-│   └── ui/             MainFrame, DashboardPanel, StudentFormPanel,
-│                       StudentTablePanel, AnalyticsPanel, StatisticsPanel,
-│                       AppTheme, RoundedButton, StudentTableModel, UiCards
-└── README.md
+Documents/Student Grade Tracker/
 ```
+
+The folder is created automatically if missing.
 
 ---
 
@@ -139,25 +209,35 @@ Student_grade_tracker/
 
 | Shortcut | Action |
 |----------|--------|
-| Ctrl+S | Save CSV |
-| Ctrl+E | Export CSV |
-| Ctrl+P | Print report card |
-| Ctrl+F | Focus search |
-| F5 | Refresh |
-| Del | Delete selected |
+| `Ctrl + S` | Save CSV |
+| `Ctrl + F` | Focus search |
+| `F5` | Refresh |
+| `Delete` | Delete selected student (with confirmation) |
+| `Esc` | Close dialog |
 
 ---
 
 ## Future Improvements
 
-- User authentication / roles (Admin, Teacher)
-- Chart export images
-- Multi-class / semester support
-- REST API companion service
-- Unit tests with an embedded test database
+- Optional authentication / multi-user roles
+- Attendance tracking (beyond placeholder)
+- Cloud backup / sync
+- Unit and integration test suite
+- Cross-platform installers (macOS / Linux)
 
 ---
 
-## License / Credit
+## License
 
-Built for the [CodeAlpha](https://www.codealpha.tech) Java Programming Internship.
+This project is released under the [MIT License](LICENSE).
+
+---
+
+## Author
+
+**Aniketh**
+
+- GitHub: [ANIKETH915](https://github.com/ANIKETH915)
+- Repository: [StudentGradeTracker](https://github.com/ANIKETH915/StudentGradeTracker)
+
+Built with Java Swing | JDBC | MySQL

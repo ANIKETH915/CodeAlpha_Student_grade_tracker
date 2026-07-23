@@ -24,10 +24,11 @@ public final class GradeCalculator {
     }
 
     public static double percentage(double[] marks) {
-        if (Constants.MAX_TOTAL == 0) {
+        if (marks == null || marks.length == 0) {
             return 0.0;
         }
-        return (total(marks) / Constants.MAX_TOTAL) * 100.0;
+        double maxTotal = marks.length * Constants.MAX_MARKS_PER_SUBJECT;
+        return (total(marks) / maxTotal) * 100.0;
     }
 
     public static double highest(double[] marks) {
