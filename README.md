@@ -184,12 +184,24 @@ Developers can use the portable **StudentGradeTracker.jar** from the same releas
 
 ---
 
-## Download
+## Downloads
 
-| Audience | Artifact |
-|----------|----------|
-| Windows end users | Installer from [GitHub Releases](https://github.com/ANIKETH915/StudentGradeTracker/releases) |
-| Developers | `StudentGradeTracker.jar` + `mysql-connector-j` + `database.properties` |
+### Windows
+
+Download the latest **StudentGradeTracker-Setup.exe** from the [GitHub Releases](https://github.com/ANIKETH915/StudentGradeTracker/releases) page. Run the installer and configure `database.properties` beside it.
+
+### Developers
+
+Download the portable **StudentGradeTracker.jar** from the [GitHub Releases](https://github.com/ANIKETH915/StudentGradeTracker/releases) page.
+
+To run the JAR, make sure you have:
+1. `mysql-connector-j-8.4.0.jar` inside a `lib/` folder next to the JAR.
+2. `database.properties` (with your DB credentials) in the same directory.
+
+Run command:
+```bash
+java -jar StudentGradeTracker.jar
+```
 
 ---
 

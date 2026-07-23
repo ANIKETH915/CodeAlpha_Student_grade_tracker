@@ -6,6 +6,7 @@ out/
 out_temp/
 build/
 dist/
+release/
 *.class
 *.jar
 !lib/*.jar
