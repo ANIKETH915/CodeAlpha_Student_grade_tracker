@@ -31,18 +31,39 @@ if errorlevel 1 (
 if exist sources.txt del sources.txt 2>nul
 echo [SUCCESS] Source files compiled successfully.
 
-echo === Packaging JAR ===
+echo === Packaging fat JAR (embedding MySQL driver) ===
+if exist build\temp_extract rmdir /s /q build\temp_extract
+mkdir build\temp_extract 2>nul
+cd build\temp_extract
+jar -xf ..\..\%CP%
+if errorlevel 1 (
+  echo [ERROR] Failed to extract MySQL JDBC connector.
+  cd ..\..
+  exit /b 1
+)
+del /f /q META-INF\MANIFEST.MF 2>nul
+del /f /q META-INF\*.SF 2>nul
+del /f /q META-INF\*.RSA 2>nul
+del /f /q META-INF\*.DSA 2>nul
+cd ..\..
+xcopy /E /Y /I build\temp_extract build\classes >nul
+if errorlevel 1 (
+  echo [ERROR] Failed to merge MySQL driver classes.
+  exit /b 1
+)
+rmdir /s /q build\temp_extract 2>nul
+
 jar --create --file "%RELEASE%\%JAR_NAME%" --manifest META-INF\MANIFEST.MF -C "%CLASSES%" .
 if errorlevel 1 (
   echo [ERROR] JAR packaging failed.
   exit /b 1
 )
-echo [SUCCESS] Runnable JAR packaged at %RELEASE%\%JAR_NAME%
+echo [SUCCESS] Runnable fat JAR packaged at %RELEASE%\%JAR_NAME%
 
 echo === Copying release assets ===
 if exist "%CP%" (
   copy /Y "%CP%" "%RELEASE%\lib\mysql-connector-j-8.4.0.jar" >nul
-  echo [SUCCESS] Copied MySQL connector to %RELEASE%\lib\
+  echo [SUCCESS] Copied MySQL connector dependency to %RELEASE%\lib\
 ) else (
   echo [ERROR] MySQL connector not found at %CP%
   exit /b 1
