@@ -135,12 +135,14 @@ build.bat
 Or manually:
 
 ```bat
-mkdir build\classes dist\input
+mkdir build\classes release\lib
 dir /s /b src\*.java > sources.txt
 javac -encoding UTF-8 -cp lib\mysql-connector-j-8.4.0.jar -d build\classes @sources.txt
-copy /Y lib\mysql-connector-j-8.4.0.jar dist\input\
-jar --create --file dist\input\StudentGradeTracker.jar --manifest META-INF\MANIFEST.MF -C build\classes .
-copy /Y dist\input\StudentGradeTracker.jar dist\StudentGradeTracker.jar
+jar --create --file release\StudentGradeTracker.jar --manifest META-INF\MANIFEST.MF -C build\classes .
+copy /Y lib\mysql-connector-j-8.4.0.jar release\lib\
+copy /Y database.properties.example release\database.properties.example
+copy /Y database\database.sql release\database.sql
+if exist sources.txt del /f /q sources.txt
 ```
 
 Optional Windows installer (requires JDK `jpackage`):
@@ -149,7 +151,7 @@ Optional Windows installer (requires JDK `jpackage`):
 build.bat installer
 ```
 
-Artifacts appear under `dist/`.
+Artifacts appear under `release/` (portable build) and `dist/` (installer EXE).
 
 ---
 
@@ -165,12 +167,15 @@ Artifacts appear under `dist/`.
 ### From the JAR
 
 ```bat
-cd dist\input
-copy ..\..\database.properties .
-java -jar StudentGradeTracker.jar
+cd release
+copy ..\database.properties .
+run.bat
 ```
 
-Or from `dist/` if you keep `lib/` next to the JAR matching the manifest `Class-Path`.
+Or run:
+```bat
+java -jar StudentGradeTracker.jar
+```
 
 ### Windows installer
 
@@ -180,7 +185,7 @@ If you downloaded **StudentGradeTracker-Setup.exe** from [GitHub Releases](https
 2. Place a valid `database.properties` beside the installed app (or in the working directory used at launch).
 3. Ensure MySQL is running.
 
-Developers can use the portable **StudentGradeTracker.jar** from the same release.
+Developers can use the portable release directory.
 
 ---
 
@@ -192,7 +197,7 @@ Download the latest **StudentGradeTracker-Setup.exe** from the [GitHub Releases]
 
 ### Developers
 
-Download the portable **StudentGradeTracker.jar** from the [GitHub Releases](https://github.com/ANIKETH915/StudentGradeTracker/releases) page.
+Download the portable release bundle from the [GitHub Releases](https://github.com/ANIKETH915/StudentGradeTracker/releases) page.
 
 To run the JAR, make sure you have:
 1. `mysql-connector-j-8.4.0.jar` inside a `lib/` folder next to the JAR.
