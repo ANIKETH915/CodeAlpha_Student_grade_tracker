@@ -6,10 +6,12 @@ out/
 out_temp/
 build/
 dist/
-release/
 *.class
 *.jar
 !lib/*.jar
+!release/
+!release/**/*.jar
+!release/**/*.bat
 
 # Local secrets — NEVER commit
 database.properties
