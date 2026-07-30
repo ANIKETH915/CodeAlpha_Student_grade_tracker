@@ -114,7 +114,11 @@ public class StudentFormPanel extends JPanel {
 
     public void clearForm() {
         selectedId = null;
-        idField.setText("");
+        try {
+            idField.setText(new service.StudentService().getNextStudentId());
+        } catch (Exception ex) {
+            idField.setText("");
+        }
         nameField.setText("");
         for (JTextField f : markFields) f.setText("");
         idField.requestFocusInWindow();
@@ -255,11 +259,15 @@ public class StudentFormPanel extends JPanel {
     }
 
     private JPanel fieldBlock(String labelText, JTextField field) {
+        return fieldBlock(labelText, field, true);
+    }
+
+    private JPanel fieldBlock(String labelText, JTextField field, boolean required) {
         JPanel block = new JPanel(new BorderLayout(0, 4));
         block.setOpaque(false);
         block.setAlignmentX(LEFT_ALIGNMENT);
         block.setMaximumSize(new Dimension(400, 58));
-        JLabel label = new JLabel(labelText);
+        JLabel label = new JLabel(required ? "<html>" + labelText + " <font color='#EF4444'>*</font></html>" : labelText);
         label.setFont(AppTheme.FONT_LABEL);
         label.setForeground(theme.textMuted);
         labels.add(label);

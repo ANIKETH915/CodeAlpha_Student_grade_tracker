@@ -1,6 +1,6 @@
 package dao;
 
-import db.DatabaseConnection;
+import db.SqliteManager;
 import model.Result;
 import model.Student;
 import model.Subject;
@@ -14,9 +14,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Data access for students and student_marks (joined reads).
- */
 public class StudentDAO {
 
     private final ResultDAO resultDAO = new ResultDAO();
@@ -24,7 +21,7 @@ public class StudentDAO {
 
     public boolean exists(String studentId) throws SQLException {
         String sql = "SELECT 1 FROM students WHERE student_id = ?";
-        try (Connection conn = DatabaseConnection.getConnection();
+        try (Connection conn = SqliteManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, studentId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -34,78 +31,80 @@ public class StudentDAO {
     }
 
     public void insert(Student student) throws SQLException {
-        Connection conn = DatabaseConnection.getConnection();
-        try {
-            conn.setAutoCommit(false);
-            String insertStudent = "INSERT INTO students (student_id, student_name) VALUES (?, ?)";
-            try (PreparedStatement ps = conn.prepareStatement(insertStudent)) {
-                ps.setString(1, student.getStudentId());
-                ps.setString(2, student.getStudentName());
-                ps.executeUpdate();
+        try (Connection conn = SqliteManager.getInstance().getConnection()) {
+            try {
+                conn.setAutoCommit(false);
+                String insertStudent = "INSERT INTO students (student_id, student_name) VALUES (?, ?)";
+                try (PreparedStatement ps = conn.prepareStatement(insertStudent)) {
+                    ps.setString(1, student.getStudentId());
+                    ps.setString(2, student.getStudentName());
+                    ps.executeUpdate();
+                }
+                List<Subject> subjects = subjectDAO.findAll(conn);
+                insertMarks(conn, student.getStudentId(), student.getMarks(), subjects);
+                Result result = Result.fromMarks(student.getMarks());
+                result.setStudentId(student.getStudentId());
+                resultDAO.upsert(conn, result);
+                conn.commit();
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
             }
-            List<Subject> subjects = subjectDAO.findAll(conn);
-            insertMarks(conn, student.getStudentId(), student.getMarks(), subjects);
-            Result result = Result.fromMarks(student.getMarks());
-            result.setStudentId(student.getStudentId());
-            resultDAO.upsert(conn, result);
-            conn.commit();
-        } catch (SQLException ex) {
-            conn.rollback();
-            throw ex;
-        } finally {
-            closeQuietly(conn);
         }
     }
 
     public void update(String originalId, Student student) throws SQLException {
-        Connection conn = DatabaseConnection.getConnection();
-        try {
-            conn.setAutoCommit(false);
+        try (Connection conn = SqliteManager.getInstance().getConnection()) {
+            try {
+                conn.setAutoCommit(false);
 
-            if (!originalId.equalsIgnoreCase(student.getStudentId())) {
-                String rename = "UPDATE students SET student_id = ?, student_name = ? WHERE student_id = ?";
-                try (PreparedStatement ps = conn.prepareStatement(rename)) {
+                if (!originalId.equalsIgnoreCase(student.getStudentId())) {
+                    String rename = "UPDATE students SET student_id = ?, student_name = ? WHERE student_id = ?";
+                    try (PreparedStatement ps = conn.prepareStatement(rename)) {
+                        ps.setString(1, student.getStudentId());
+                        ps.setString(2, student.getStudentName());
+                        ps.setString(3, originalId);
+                        if (ps.executeUpdate() == 0) {
+                            throw new SQLException("Student not found: " + originalId);
+                        }
+                    }
+                } else {
+                    String updateName = "UPDATE students SET student_name = ? WHERE student_id = ?";
+                    try (PreparedStatement ps = conn.prepareStatement(updateName)) {
+                        ps.setString(1, student.getStudentName());
+                        ps.setString(2, originalId);
+                        if (ps.executeUpdate() == 0) {
+                            throw new SQLException("Student not found: " + originalId);
+                        }
+                    }
+                }
+
+                String deleteMarks = "DELETE FROM student_marks WHERE student_id = ?";
+                try (PreparedStatement ps = conn.prepareStatement(deleteMarks)) {
                     ps.setString(1, student.getStudentId());
-                    ps.setString(2, student.getStudentName());
-                    ps.setString(3, originalId);
-                    if (ps.executeUpdate() == 0) {
-                        throw new SQLException("Student not found: " + originalId);
-                    }
+                    ps.executeUpdate();
                 }
-            } else {
-                String updateName = "UPDATE students SET student_name = ? WHERE student_id = ?";
-                try (PreparedStatement ps = conn.prepareStatement(updateName)) {
-                    ps.setString(1, student.getStudentName());
-                    ps.setString(2, originalId);
-                    if (ps.executeUpdate() == 0) {
-                        throw new SQLException("Student not found: " + originalId);
-                    }
-                }
-            }
+                List<Subject> subjects = subjectDAO.findAll(conn);
+                insertMarks(conn, student.getStudentId(), student.getMarks(), subjects);
 
-            String deleteMarks = "DELETE FROM student_marks WHERE student_id = ?";
-            try (PreparedStatement ps = conn.prepareStatement(deleteMarks)) {
-                ps.setString(1, student.getStudentId());
-                ps.executeUpdate();
+                Result result = Result.fromMarks(student.getMarks());
+                result.setStudentId(student.getStudentId());
+                resultDAO.upsert(conn, result);
+                conn.commit();
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
             }
-            List<Subject> subjects = subjectDAO.findAll(conn);
-            insertMarks(conn, student.getStudentId(), student.getMarks(), subjects);
-
-            Result result = Result.fromMarks(student.getMarks());
-            result.setStudentId(student.getStudentId());
-            resultDAO.upsert(conn, result);
-            conn.commit();
-        } catch (SQLException ex) {
-            conn.rollback();
-            throw ex;
-        } finally {
-            closeQuietly(conn);
         }
     }
 
     public void delete(String studentId) throws SQLException {
         String sql = "DELETE FROM students WHERE student_id = ?";
-        try (Connection conn = DatabaseConnection.getConnection();
+        try (Connection conn = SqliteManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, studentId);
             if (ps.executeUpdate() == 0) {
@@ -122,7 +121,7 @@ public class StudentDAO {
             LEFT JOIN student_results r ON s.student_id = r.student_id
             WHERE s.student_id = ?
             """;
-        try (Connection conn = DatabaseConnection.getConnection();
+        try (Connection conn = SqliteManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, studentId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -173,7 +172,7 @@ public class StudentDAO {
         });
 
         List<Student> list = new ArrayList<>();
-        try (Connection conn = DatabaseConnection.getConnection();
+        try (Connection conn = SqliteManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement(sql.toString())) {
             for (int i = 0; i < params.size(); i++) {
                 ps.setObject(i + 1, params.get(i));
@@ -192,12 +191,14 @@ public class StudentDAO {
 
     public int count() throws SQLException {
         String sql = "SELECT COUNT(*) FROM students";
-        try (Connection conn = DatabaseConnection.getConnection();
+        try (Connection conn = SqliteManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
-            rs.next();
-            return rs.getInt(1);
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
         }
+        return 0;
     }
 
     public List<Student> topPerformers(int limit) throws SQLException {
@@ -227,7 +228,7 @@ public class StudentDAO {
             ORDER BY sub.display_order ASC, sub.subject_id ASC
             """;
         Map<String, Double> map = new LinkedHashMap<>();
-        try (Connection conn = DatabaseConnection.getConnection();
+        try (Connection conn = SqliteManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
@@ -242,7 +243,7 @@ public class StudentDAO {
             SELECT 1 + COUNT(*) FROM student_results r
             WHERE r.percentage > (SELECT percentage FROM student_results WHERE student_id = ?)
             """;
-        try (Connection conn = DatabaseConnection.getConnection();
+        try (Connection conn = SqliteManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, studentId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -254,7 +255,6 @@ public class StudentDAO {
         return 0;
     }
 
-    /** Recompute aggregates for every student from current marks (after subject changes). */
     public void recalculateAllResults(Connection conn) throws SQLException {
         String idsSql = "SELECT student_id FROM students";
         List<String> ids = new ArrayList<>();
@@ -283,7 +283,7 @@ public class StudentDAO {
             LIMIT ?
             """.formatted(order);
         List<Student> list = new ArrayList<>();
-        try (Connection conn = DatabaseConnection.getConnection();
+        try (Connection conn = SqliteManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, limit);
             try (ResultSet rs = ps.executeQuery()) {
@@ -364,23 +364,6 @@ public class StudentDAO {
     private void assignRanks(List<Student> list) throws SQLException {
         for (Student s : list) {
             s.setRank(getRank(s.getStudentId()));
-        }
-    }
-
-    /** Restores autoCommit and always closes the connection. */
-    private static void closeQuietly(Connection conn) {
-        if (conn == null) {
-            return;
-        }
-        try {
-            conn.setAutoCommit(true);
-        } catch (SQLException e) {
-            System.err.println("[DB] Failed to restore autoCommit: " + e.getMessage());
-        }
-        try {
-            conn.close();
-        } catch (SQLException e) {
-            System.err.println("[DB] Failed to close connection: " + e.getMessage());
         }
     }
 }

@@ -1,34 +1,37 @@
-# Git
-# Build / IDE
+# IDE & Editor Files
 .idea/
 *.iml
+.vscode/
+
+# Build Output & Package Directories
 out/
-out_temp/
 build/
 dist/
+target/
+release/
+temp/
+logs/
+cache/
+backup/
+
+# Compiled class files & temporary files
 *.class
-*.jar
-!lib/*.jar
-!release/
-!release/**/*.jar
-!release/**/*.bat
-
-# Local secrets — NEVER commit
-database.properties
-
-# Logs / temp
 *.log
+*.tmp
+*.cache
+sources.txt
 compile_log.txt
 compile_stderr.txt
-compile_check.bat
-sources.txt
 
-# OS
+# OS metadata
+.DS_Store
 Thumbs.db
 Desktop.ini
-.DS_Store
 
-# Packaging leftovers
-*.exe
-appimage/
-*.dmg
+# Ignore all JARs by default EXCEPT root executable JAR and lib dependencies
+*.jar
+!lib/*.jar
+!Student_Grade_Tracker.jar
+
+# Local Secrets
+database.properties

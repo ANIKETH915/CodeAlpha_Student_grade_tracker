@@ -5,7 +5,7 @@ import javax.swing.UIManager;
 import javax.swing.plaf.metal.MetalLookAndFeel;
 
 /**
- * Entry point — Student Grade Tracker (Swing + JDBC/MySQL).
+ * Entry point — Student Grade Tracker (Swing + JDBC/SQLite).
  * Uses Metal L&F to avoid Windows XP ComboBox skin OOM with large layouts.
  */
 public class Main {

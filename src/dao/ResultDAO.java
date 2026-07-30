@@ -1,7 +1,8 @@
 package dao;
 
-import db.DatabaseConnection;
+import db.SqliteManager;
 import model.Result;
+import util.Constants;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -10,9 +11,6 @@ import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Data access for student_results.
- */
 public class ResultDAO {
 
     public void upsert(Connection conn, Result result) throws SQLException {
@@ -20,14 +18,14 @@ public class ResultDAO {
             INSERT INTO student_results
               (student_id, total, average, percentage, highest_marks, lowest_marks, grade, status)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE
-              total = VALUES(total),
-              average = VALUES(average),
-              percentage = VALUES(percentage),
-              highest_marks = VALUES(highest_marks),
-              lowest_marks = VALUES(lowest_marks),
-              grade = VALUES(grade),
-              status = VALUES(status)
+            ON CONFLICT(student_id) DO UPDATE SET
+              total = excluded.total,
+              average = excluded.average,
+              percentage = excluded.percentage,
+              highest_marks = excluded.highest_marks,
+              lowest_marks = excluded.lowest_marks,
+              grade = excluded.grade,
+              status = excluded.status
             """;
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, result.getStudentId());
@@ -48,7 +46,7 @@ public class ResultDAO {
                    highest_marks, lowest_marks, grade, status
             FROM student_results WHERE student_id = ?
             """;
-        try (Connection conn = DatabaseConnection.getConnection();
+        try (Connection conn = SqliteManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, studentId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -62,11 +60,11 @@ public class ResultDAO {
 
     public Map<String, Integer> gradeDistribution() throws SQLException {
         Map<String, Integer> map = new LinkedHashMap<>();
-        for (String g : util.Constants.GRADE_ORDER) {
+        for (String g : Constants.GRADE_ORDER) {
             map.put(g, 0);
         }
         String sql = "SELECT grade, COUNT(*) AS cnt FROM student_results GROUP BY grade";
-        try (Connection conn = DatabaseConnection.getConnection();
+        try (Connection conn = SqliteManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
@@ -78,7 +76,7 @@ public class ResultDAO {
 
     public double classAverage() throws SQLException {
         String sql = "SELECT AVG(percentage) FROM student_results";
-        try (Connection conn = DatabaseConnection.getConnection();
+        try (Connection conn = SqliteManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             if (rs.next()) {

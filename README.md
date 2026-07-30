@@ -1,260 +1,171 @@
 # Student Grade Tracker
 
-**Academic Performance Management System**
+[![Java](https://img.shields.io/badge/Java-21%2B-007396?style=flat-square&logo=java&logoColor=white)](https://www.oracle.com/java/)
+[![UI](https://img.shields.io/badge/GUI-Java%20Swing-ED8B00?style=flat-square)](https://docs.oracle.com/javase/tutorial/uiswing/)
+[![Database](https://img.shields.io/badge/Database-SQLite%203-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
+[![Build System](https://img.shields.io/badge/Build-Standard%20Java-4385F4?style=flat-square)](build.bat)
+[![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 
-A professional desktop application for managing student records, subject marks, and academic performance analytics — built with **Java Swing**, **JDBC**, and **MySQL**.
+A modern Java Swing desktop application for managing student academic records, calculating grades, and visualizing performance analytics.
 
-Ideal for portfolios, academic projects, and local school/college grade tracking.
-
----
-
-## Features
-
-- **Student Management** — Add, update, delete, and browse student records
-- **Dynamic Subject Management** — Configure subjects from Settings (add, rename, reorder, delete)
-- **Analytics Dashboard** — Class average, pass/fail rates, high/low scorers, and more
-- **Grade Distribution Charts** — Visual doughnut chart of grade bands
-- **Subject Performance** — Average marks per subject with progress visuals
-- **CSV Import** — Load student data with a detailed import summary
-- **CSV Export** — Export records and backups to your Documents folder
-- **PDF Report Generation** — Generate printable report cards (pure Java)
-- **Dark Mode** — Light and dark themes
-- **Settings** — General, subjects, theme, database info, import/export, about
-- **Help Center** — Getting started, FAQ, and keyboard shortcuts
-- **Search & Filter** — Instant search by ID, name, or grade; filter by status
+Designed as a standalone, enterprise-grade Student Information System (SIS) with embedded SQLite persistence, real-time analytics, and dark/light theme support.
 
 ---
 
-## Screenshots
+## 🌟 Key Features
 
-> Add real screenshots under `screenshots/` after running the app locally.
-
-### Dashboard
-
-![Dashboard](screenshots/dashboard.png)
-
-### Student Details
-
-![Student Details](screenshots/student-details.png)
-
-### Analytics
-
-![Analytics](screenshots/analytics.png)
+- 👤 **Student Management** — Add, update, delete, and browse student records with auto-generated IDs.
+- 🧮 **Automatic Grade Calculation** — Instant calculation of totals, percentage marks, grade bands (A+, A, B+, B, C, D, F), pass/fail status, and class rankings.
+- 📊 **Academic Analytics Dashboard** — Class averages, pass/fail ratios, highest scorer, lowest scorer, and performance benchmarks.
+- 📈 **Grade Distribution Charts** — Custom Java2D anti-aliased doughnut charts visualizing grade breakdowns.
+- 📚 **Subject Performance** — Dynamic subject-wise progress bars and customizable subject catalogs.
+- 📁 **Data Import & Export** — Comprehensive CSV and JSON import/export workflows with automatic duplicate safety and detailed summaries.
+- 🎨 **Dark / Light Theme** — Dual-mode UI palette togglable from top navigation or settings.
+- 💾 **Embedded Local Storage** — Zero-configuration database using SQLite 3 (`sqlite-jdbc`) stored automatically under `Documents/Student Grade Tracker/`.
+- ⚙️ **Settings Hub** — Subject catalog manager, backup location configuration, automatic database backups, and data reset tools.
 
 ---
 
-## Tech Stack
+## 💻 Tech Stack
 
-| Layer | Technology |
-|-------|------------|
-| Language | Java 21+ (tested on JDK 23) |
-| UI | Java Swing (Metal Look & Feel) |
-| Database | MySQL 8+ |
-| Access | JDBC (`mysql-connector-j`) |
-| Charts | Custom Java2D rendering |
-| Architecture | MVC (`model` / `dao` / `service` / `ui`) |
-
-> This project uses **Core Java only** — no Spring, Hibernate, JavaFX, JFreeChart, or FlatLaf.
+| Layer | Technology | Description |
+|---|---|---|
+| **Language** | Java 21+ | Modern Core Java (tested on JDK 23) |
+| **GUI Framework** | Java Swing | Custom components, Metal Look & Feel, double-buffered graphics |
+| **Graphics & Charts** | Custom Java2D | Vector rendering for doughnut charts, avatars, and progress bars |
+| **Database** | SQLite 3 | Embedded database via `sqlite-jdbc-3.42.0.0.jar` |
+| **Storage Utilities** | Custom JSON Serializer | Native JSON parser/serializer for settings & backup exchange |
+| **Build Tool** | Core Java (`javac` + `jar`) | Zero-dependency standalone build script (`build.bat`) |
+| **IDE & Version Control** | IntelliJ IDEA, Git, GitHub | Enterprise project configuration |
 
 ---
 
-## Project Structure
+## 📁 Project Structure
 
 ```
-StudentGradeTracker/
-├── src/
-│   ├── Main.java                 # Application entry point
-│   ├── db/                       # JDBC connection + schema bootstrap
-│   ├── model/                    # Student, Subject, Result
-│   ├── dao/                      # Data access (PreparedStatement)
-│   ├── service/                  # Business logic facade
-│   ├── ui/                       # Swing panels, dialogs, theme
-│   └── util/                     # Constants, CSV/PDF helpers, validation
-├── database/
-│   └── database.sql              # Schema + optional sample data
-├── lib/
-│   └── mysql-connector-j-8.4.0.jar
-├── screenshots/                  # README screenshot placeholders
-├── dist/                         # Build output (JAR / installer)
-├── database.properties.example   # Template for local DB credentials
-├── LICENSE
-└── README.md
+Student_grade_tracker/
+├── .gitignore                          # Git version control ignore rules
+├── .idea/                              # IntelliJ IDEA project configuration
+│   └── libraries/
+│       └── sqlite_jdbc_3_42_0_0.xml   # SQLite JDBC library mapping
+├── META-INF/                           # Application Manifest
+│   └── MANIFEST.MF                     # Defines Main-Class: Main
+├── Student_Grade_Tracker.jar           # Standalone Executable Fat Application JAR
+├── Student_grade_tracker.iml           # IntelliJ Module File
+├── build.bat                           # Standalone Java compilation & packaging script
+├── lib/                                # Project Libraries
+│   └── sqlite-jdbc-3.42.0.0.jar        # Xerial SQLite JDBC Driver
+└── src/                                # Source Code (MVC Architecture)
+    ├── Main.java                       # Application Entry Point
+    ├── dao/                            # Data Access Objects (PreparedStatement SQL)
+    │   ├── ResultDAO.java
+    │   ├── StudentDAO.java
+    │   └── SubjectDAO.java
+    ├── db/                             # SQLite Database Connection & Schema Bootstrapper
+    │   └── SqliteManager.java
+    ├── model/                          # Entity Models (Student, Subject, Result)
+    │   ├── Result.java
+    │   ├── Student.java
+    │   └── Subject.java
+    ├── service/                        # Business Logic Facade & Calculations
+    │   ├── StudentService.java
+    │   └── SubjectService.java
+    ├── storage/                        # Native JSON Serializer / Parser
+    │   └── JsonUtil.java
+    ├── ui/                             # Swing Views, Custom Panels, Cards & Charts
+    │   ├── AnalyticsPanel.java
+    │   ├── AppTheme.java
+    │   ├── DashboardPanel.java
+    │   ├── DialogSupport.java
+    │   ├── MainFrame.java
+    │   ├── RoundedButton.java
+    │   ├── SettingsDialog.java
+    │   ├── StatisticsPanel.java
+    │   ├── StudentFormPanel.java
+    │   ├── StudentTablePanel.java
+    │   ├── SubjectManagementPanel.java
+    │   └── UiCards.java
+    └── util/                           # Helper Utilities & Constants
+        ├── AppPreferences.java
+        ├── Constants.java
+        ├── CsvUtil.java
+        ├── GradeCalculator.java
+        └── InputValidator.java
 ```
 
 ---
 
-## Installation
+## 🚀 Installation & Setup
 
-### 1. Clone the repository
+### Prerequisites
+
+- **Java Development Kit (JDK) 21 or higher** installed and added to system `PATH`.
+
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/ANIKETH915/StudentGradeTracker.git
 cd StudentGradeTracker
 ```
 
-### 2. Configure database credentials
+### 2. Build the Application
 
-Copy the example file and edit it with your MySQL username and password:
-
-```bash
-copy database.properties.example database.properties
-```
-
-```properties
-db.url=jdbc:mysql://localhost:3306/student_grade_tracker?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-db.user=root
-db.password=YOUR_PASSWORD_HERE
-```
-
-**Never commit `database.properties`** — it is git-ignored.
-
-### 3. Create the database
-
-Start MySQL, then either:
-
-```bash
-mysql -u root -p < database/database.sql
-```
-
-Or launch the app — it can create an empty schema automatically when the server is reachable.
-
-### 4. Add the JDBC library in your IDE
-
-IntelliJ: **File → Project Structure → Libraries → +** → add `lib/mysql-connector-j-8.4.0.jar`.
-
----
-
-## How to Build
-
-From the project root (PowerShell or Command Prompt):
+Run the automated build script (PowerShell or Command Prompt):
 
 ```bat
 build.bat
 ```
 
-Or manually:
+This compiles all Java sources, embeds the SQLite JDBC driver, and packages `Student_Grade_Tracker.jar` directly in the project root directory.
 
-```bat
-mkdir build\classes release\lib
-dir /s /b src\*.java > sources.txt
-javac -encoding UTF-8 -cp lib\mysql-connector-j-8.4.0.jar -d build\classes @sources.txt
-jar --create --file release\StudentGradeTracker.jar --manifest META-INF\MANIFEST.MF -C build\classes .
-copy /Y lib\mysql-connector-j-8.4.0.jar release\lib\
-copy /Y database.properties.example release\database.properties.example
-copy /Y database\database.sql release\database.sql
-if exist sources.txt del /f /q sources.txt
-```
+### 3. Run the Executable JAR
 
-Optional Windows installer (requires JDK `jpackage`):
+Double-click `Student_Grade_Tracker.jar` or launch via terminal:
 
-```bat
-build.bat installer
-```
-
-Artifacts appear under `release/` (portable build) and `dist/` (installer EXE).
-
----
-
-## How to Run
-
-### From an IDE
-
-1. Open the project in IntelliJ IDEA (or similar).
-2. Ensure `database.properties` exists in the **working directory** (project root).
-3. Ensure the MySQL connector is on the classpath.
-4. Run `Main`.
-
-### From the JAR
-
-```bat
-cd release
-copy ..\database.properties .
-run.bat
-```
-
-Or run:
-```bat
-java -jar StudentGradeTracker.jar
-```
-
-### Windows installer
-
-If you downloaded **StudentGradeTracker-Setup.exe** from [GitHub Releases](https://github.com/ANIKETH915/StudentGradeTracker/releases):
-
-1. Run the installer.
-2. Place a valid `database.properties` beside the installed app (or in the working directory used at launch).
-3. Ensure MySQL is running.
-
-Developers can use the portable release directory.
-
----
-
-## Downloads
-
-### Windows
-
-Download the latest **StudentGradeTracker-Setup.exe** from the [GitHub Releases](https://github.com/ANIKETH915/StudentGradeTracker/releases) page. Run the installer and configure `database.properties` beside it.
-
-### Developers
-
-Download the portable release bundle from the [GitHub Releases](https://github.com/ANIKETH915/StudentGradeTracker/releases) page.
-
-To run the JAR, make sure you have:
-1. `mysql-connector-j-8.4.0.jar` inside a `lib/` folder next to the JAR.
-2. `database.properties` (with your DB credentials) in the same directory.
-
-Run command:
 ```bash
-java -jar StudentGradeTracker.jar
+java -jar Student_Grade_Tracker.jar
 ```
 
 ---
 
-## Default data folder
+## 📖 Usage Guide
 
-CSV save / backup files are written to:
-
-```
-Documents/Student Grade Tracker/
-```
-
-The folder is created automatically if missing.
-
----
-
-## Keyboard Shortcuts
-
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl + S` | Save CSV |
-| `Ctrl + F` | Focus search |
-| `F5` | Refresh |
-| `Delete` | Delete selected student (with confirmation) |
-| `Esc` | Close dialog |
+- **Adding a Student**: Fill in Student ID (or use auto-generated ID), Student Name, and subject marks (0–100) in the left form, then click **Save**.
+- **Updating a Record**: Select a student from the center table, modify fields, and click **Update**.
+- **Deleting a Student**: Select a record and click **Delete** (requires confirmation).
+- **Search & Filtering**: Type any ID, name, or grade (e.g. `A+`, `B`, `Pass`) in the top search bar to filter records instantly.
+- **Subject Management**: Open **Settings → Subject Management** to add, rename, reorder, or delete subjects.
+- **Import / Export**: Open **Settings → Import / Export** to backup or restore records via CSV or JSON files.
+- **Dark Mode**: Click the **Dark / Light** button in the top navigation header to switch themes.
 
 ---
 
-## Future Improvements
+## ⭐ Project Highlights
 
-- Optional authentication / multi-user roles
-- Attendance tracking (beyond placeholder)
-- Cloud backup / sync
-- Unit and integration test suite
-- Cross-platform installers (macOS / Linux)
-
----
-
-## License
-
-This project is released under the [MIT License](LICENSE).
+- **Zero External Server Overhead**: Runs as a standalone desktop application with an embedded SQLite database engine.
+- **Clean MVC Architecture**: Separates UI views, business services, DAO layers, and database bootstrappers for high maintainability.
+- **Modern UI Styling**: Custom double-buffered Java2D rendering for soft-shadow cards, rounded control borders, and animated progress bars.
+- **Robust Exception Safety**: Transactional database operations with safe rollback, automatic backup fallbacks, and input validation.
 
 ---
 
-## Author
+## 🔮 Future Improvements
 
-**Aniketh**
+- 📄 **PDF Report Card Generation** — Printable individual report cards with letterheads.
+- 🔐 **User Authentication & Roles** — Multi-user login with Administrator and Teacher role permissions.
+- ☁️ **Cloud Database Sync** — Optional synchronization with remote cloud storage databases.
+- 📅 **Attendance Management** — Integrated student daily attendance tracking and reporting.
 
-- GitHub: [ANIKETH915](https://github.com/ANIKETH915)
-- Repository: [StudentGradeTracker](https://github.com/ANIKETH915/StudentGradeTracker)
+---
 
-Built with Java Swing | JDBC | MySQL
+## 👤 Author
+
+**Aniketh Bhat**
+- **GitHub**: [@ANIKETH915](https://github.com/ANIKETH915)
+- **Repository**: [StudentGradeTracker](https://github.com/ANIKETH915/StudentGradeTracker)
+
+---
+
+## 📜 License
+
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file or use for educational and portfolio purposes.

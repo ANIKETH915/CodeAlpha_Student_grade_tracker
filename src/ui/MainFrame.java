@@ -1,6 +1,6 @@
 package ui;
 
-import db.DatabaseConnection;
+import db.SqliteManager;
 import model.Student;
 import service.StudentService;
 import util.AppPreferences;
@@ -105,27 +105,26 @@ public class MainFrame extends JFrame {
         applyTheme();
         startClock();
 
-        DatabaseConnection.ConnectionResult dbResult = DatabaseConnection.connectWithDiagnostics();
-        if (!dbResult.success) {
-            System.err.println("[DB] Startup connection failed.");
-            if (dbResult.exceptionMessage != null) {
-                System.err.println("[DB] SQLException: " + dbResult.exceptionMessage);
-            }
-            showError(dbResult.message);
-        } else {
-            try {
-                service.initialize();
-                dashboard.applySubjects(service.getSubjects());
-                refreshAll();
-                if (dbResult.databaseCreated) {
-                    showSuccess(dbResult.message
-                        + "\n\nOptional: import sample rows via database/database.sql");
-                }
-            } catch (Exception ex) {
-                ex.printStackTrace(System.err);
-                showError("Connected to MySQL, but initialization failed.\n\n"
-                    + ex.getClass().getSimpleName() + ": " + ex.getMessage());
-            }
+        // Load theme from settings
+        String savedTheme = SqliteManager.getInstance().getTheme();
+        if ("dark".equalsIgnoreCase(savedTheme) && !theme.isDark()) {
+            theme.applyDark();
+        } else if ("light".equalsIgnoreCase(savedTheme) && theme.isDark()) {
+            theme.applyLight();
+        }
+        applyTheme();
+
+        try {
+            service.initialize();
+            dashboard.applySubjects(service.getSubjects());
+            
+            // Generate auto-generated ID for form on startup
+            dashboard.getFormPanel().clearForm();
+            refreshAll();
+        } catch (Exception ex) {
+            ex.printStackTrace(System.err);
+            showError("Failed to initialize SQLite database storage.\n\n"
+                + ex.getClass().getSimpleName() + ": " + ex.getMessage());
         }
 
         SwingUtilities.invokeLater(this::maybeShowWelcome);
@@ -263,25 +262,10 @@ public class MainFrame extends JFrame {
     private JPanel buildFooter() {
         footerPanel = new JPanel(new BorderLayout());
         footerPanel.setBorder(new EmptyBorder(8, 18, 8, 18));
-        footerLabel = new JLabel(Constants.APP_FOOTER);
+        footerLabel = new JLabel("Java Swing  |  Standalone JSON Storage  |  Version " + Constants.APP_VERSION, SwingConstants.CENTER);
         footerLabel.setFont(AppTheme.FONT_SMALL);
 
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        right.setOpaque(false);
-
-        exportBtn = outlineBtn("Export Data");
-        importBtn = outlineBtn("Import Data");
-        toolsBtn = outlineBtn("Tools");
-        exportBtn.addActionListener(e -> doExport());
-        importBtn.addActionListener(e -> doImport());
-        toolsBtn.addActionListener(e -> showSettingsMenu(toolsBtn));
-
-        right.add(exportBtn);
-        right.add(importBtn);
-        right.add(toolsBtn);
-
-        footerPanel.add(footerLabel, BorderLayout.WEST);
-        footerPanel.add(right, BorderLayout.EAST);
+        footerPanel.add(footerLabel, BorderLayout.CENTER);
         return footerPanel;
     }
 
@@ -406,11 +390,23 @@ public class MainFrame extends JFrame {
 
     private void doExport() {
         JFileChooser chooser = new JFileChooser(new java.io.File(Constants.DEFAULT_CSV).getParentFile());
-        chooser.setSelectedFile(new java.io.File("students_export.csv"));
-        chooser.setFileFilter(new FileNameExtensionFilter("CSV", "csv"));
+        chooser.setSelectedFile(new java.io.File("students_export.json"));
+        chooser.addChoosableFileFilter(new FileNameExtensionFilter("JSON Files (*.json)", "json"));
+        chooser.addChoosableFileFilter(new FileNameExtensionFilter("CSV Files (*.csv)", "csv"));
+        chooser.setFileFilter(chooser.getChoosableFileFilters()[0]);
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        
+        java.io.File file = chooser.getSelectedFile();
+        String pathStr = file.getAbsolutePath();
         try {
-            service.exportCsv(chooser.getSelectedFile().toPath());
+            if (pathStr.toLowerCase().endsWith(".json")) {
+                service.exportJson(file.toPath());
+            } else {
+                if (!pathStr.toLowerCase().endsWith(".csv")) {
+                    file = new java.io.File(pathStr + ".csv");
+                }
+                service.exportCsv(file.toPath());
+            }
             showSuccess("Exported successfully.");
         } catch (Exception ex) {
             showError(ex.getMessage());
@@ -419,10 +415,19 @@ public class MainFrame extends JFrame {
 
     private void doImport() {
         JFileChooser chooser = new JFileChooser(new java.io.File(Constants.DEFAULT_CSV).getParentFile());
-        chooser.setFileFilter(new FileNameExtensionFilter("CSV", "csv"));
+        chooser.addChoosableFileFilter(new FileNameExtensionFilter("JSON Files (*.json)", "json"));
+        chooser.addChoosableFileFilter(new FileNameExtensionFilter("CSV Files (*.csv)", "csv"));
+        chooser.setFileFilter(chooser.getChoosableFileFilters()[0]);
         if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        
+        java.io.File file = chooser.getSelectedFile();
         try {
-            StudentService.ImportSummary summary = service.importCsv(chooser.getSelectedFile().toPath(), true);
+            StudentService.ImportSummary summary;
+            if (file.getName().toLowerCase().endsWith(".json")) {
+                summary = service.importJson(file.toPath(), true);
+            } else {
+                summary = service.importCsv(file.toPath(), true);
+            }
             refreshAll();
             showImportSummary(summary);
         } catch (Exception ex) {
@@ -667,12 +672,18 @@ public class MainFrame extends JFrame {
 
         Color outlineBg = theme.isDark() ? theme.border : new Color(0xE2, 0xE8, 0xF0);
         Color outlineFg = theme.text;
-        exportBtn.setColors(outlineBg);
-        importBtn.setColors(outlineBg);
-        toolsBtn.setColors(outlineBg);
-        exportBtn.setForeground(outlineFg);
-        importBtn.setForeground(outlineFg);
-        toolsBtn.setForeground(outlineFg);
+        if (exportBtn != null) {
+            exportBtn.setColors(outlineBg);
+            exportBtn.setForeground(outlineFg);
+        }
+        if (importBtn != null) {
+            importBtn.setColors(outlineBg);
+            importBtn.setForeground(outlineFg);
+        }
+        if (toolsBtn != null) {
+            toolsBtn.setColors(outlineBg);
+            toolsBtn.setForeground(outlineFg);
+        }
 
         logoLabel.repaint();
         dashboard.applyTheme();

@@ -1,6 +1,6 @@
 package dao;
 
-import db.DatabaseConnection;
+import db.SqliteManager;
 import model.Subject;
 import util.Constants;
 
@@ -12,26 +12,12 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Data access for the subjects table (dynamic subject catalog).
- */
 public class SubjectDAO {
 
     public List<Subject> findAll() throws SQLException {
-        String sql = """
-            SELECT subject_id, subject_name, display_order
-            FROM subjects
-            ORDER BY display_order ASC, subject_id ASC
-            """;
-        List<Subject> list = new ArrayList<>();
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                list.add(map(rs));
-            }
+        try (Connection conn = SqliteManager.getInstance().getConnection()) {
+            return findAll(conn);
         }
-        return list;
     }
 
     public List<Subject> findAll(Connection conn) throws SQLException {
@@ -50,9 +36,8 @@ public class SubjectDAO {
         return list;
     }
 
-    /** Seeds default subjects when the table is empty. */
     public void ensureDefaults() throws SQLException {
-        try (Connection conn = DatabaseConnection.getConnection()) {
+        try (Connection conn = SqliteManager.getInstance().getConnection()) {
             ensureDefaults(conn);
         }
     }
@@ -61,8 +46,7 @@ public class SubjectDAO {
         String countSql = "SELECT COUNT(*) FROM subjects";
         try (PreparedStatement countPs = conn.prepareStatement(countSql);
              ResultSet rs = countPs.executeQuery()) {
-            rs.next();
-            if (rs.getInt(1) > 0) {
+            if (rs.next() && rs.getInt(1) > 0) {
                 return;
             }
         }

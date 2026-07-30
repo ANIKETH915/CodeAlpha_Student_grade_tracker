@@ -12,7 +12,7 @@ public final class Constants {
     public static final String APP_NAME = "Student Grade Tracker";
     public static final String APP_VERSION = "v1.0.0";
     public static final String APP_SUBTITLE = "Academic Performance Management System";
-    public static final String APP_FOOTER = "Built with Java Swing | JDBC | MySQL";
+    public static final String APP_FOOTER = "Built with Java Swing | Standalone JSON Storage";
     public static final String APP_AUTHOR = "Aniketh";
     public static final String APP_GITHUB = "https://github.com/ANIKETH915/StudentGradeTracker";
 
@@ -30,8 +30,7 @@ public final class Constants {
     private static final String APP_DIR_PATH;
     static {
         String userHome = System.getProperty("user.home");
-        java.io.File docsDir = new java.io.File(userHome, "Documents");
-        java.io.File appDir = new java.io.File(docsDir, "Student Grade Tracker");
+        java.io.File appDir = new java.io.File(userHome, "StudentGradeTracker");
         if (!appDir.exists()) {
             appDir.mkdirs();
         }
