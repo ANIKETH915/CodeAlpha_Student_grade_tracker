@@ -3,76 +3,69 @@
 [![Java](https://img.shields.io/badge/Java-21%2B-007396?style=flat-square&logo=java&logoColor=white)](https://www.oracle.com/java/)
 [![UI](https://img.shields.io/badge/GUI-Java%20Swing-ED8B00?style=flat-square)](https://docs.oracle.com/javase/tutorial/uiswing/)
 [![Database](https://img.shields.io/badge/Database-SQLite%203-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
-[![Build System](https://img.shields.io/badge/Build-Standard%20Java-4385F4?style=flat-square)](build.bat)
 [![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 
-A modern Java Swing desktop application for managing student academic records, calculating grades, and visualizing performance analytics.
+A modern desktop application built with Java Swing for managing academic records, tracking grade performance, and visualizing student analytics.
 
-Designed as a standalone, enterprise-grade Student Information System (SIS) with embedded SQLite persistence, real-time analytics, and dark/light theme support.
-
----
-
-## 🌟 Key Features
-
-- 👤 **Student Management** — Add, update, delete, and browse student records with auto-generated IDs.
-- 🧮 **Automatic Grade Calculation** — Instant calculation of totals, percentage marks, grade bands (A+, A, B+, B, C, D, F), pass/fail status, and class rankings.
-- 📊 **Academic Analytics Dashboard** — Class averages, pass/fail ratios, highest scorer, lowest scorer, and performance benchmarks.
-- 📈 **Grade Distribution Charts** — Custom Java2D anti-aliased doughnut charts visualizing grade breakdowns.
-- 📚 **Subject Performance** — Dynamic subject-wise progress bars and customizable subject catalogs.
-- 📁 **Data Import & Export** — Comprehensive CSV and JSON import/export workflows with automatic duplicate safety and detailed summaries.
-- 🎨 **Dark / Light Theme** — Dual-mode UI palette togglable from top navigation or settings.
-- 💾 **Embedded Local Storage** — Zero-configuration database using SQLite 3 (`sqlite-jdbc`) stored automatically under `Documents/Student Grade Tracker/`.
-- ⚙️ **Settings Hub** — Subject catalog manager, backup location configuration, automatic database backups, and data reset tools.
+Designed as a standalone, offline Student Information System (SIS), the application features embedded SQLite persistence, dynamic analytics dashboards, and interactive visual charts.
 
 ---
 
-## 💻 Tech Stack
+## Features
 
-| Layer | Technology | Description |
-|---|---|---|
-| **Language** | Java 21+ | Modern Core Java (tested on JDK 23) |
-| **GUI Framework** | Java Swing | Custom components, Metal Look & Feel, double-buffered graphics |
-| **Graphics & Charts** | Custom Java2D | Vector rendering for doughnut charts, avatars, and progress bars |
-| **Database** | SQLite 3 | Embedded database via `sqlite-jdbc-3.42.0.0.jar` |
-| **Storage Utilities** | Custom JSON Serializer | Native JSON parser/serializer for settings & backup exchange |
-| **Build Tool** | Core Java (`javac` + `jar`) | Zero-dependency standalone build script (`build.bat`) |
-| **IDE & Version Control** | IntelliJ IDEA, Git, GitHub | Enterprise project configuration |
+* **Records Management**: Full CRUD operations for managing student database records with auto-generated IDs.
+* **Automatic Calculations**: Real-time computation of totals, percentage marks, grade bands (A+ through F), pass/fail status, and class rankings.
+* **Analytics Dashboard**: Instant insights including class averages, pass/fail ratios, and highest/lowest score benchmarks.
+* **Data Visualization**: Custom Java2D anti-aliased doughnut charts visualizing grade distribution.
+* **Subject Configuration**: Configurable subject catalogs with progressive progress tracking indicators.
+* **Data Portability**: Safe CSV and JSON import/export workflows with duplicate detection and validation summaries.
+* **Adaptive Themes**: Integrated dark and light user interface modes, toggled dynamically.
+* **Local Persistence**: Embedded SQLite 3 database stored locally, requiring zero external server configuration.
 
 ---
 
-## 📁 Project Structure
+## Tech Stack
 
-```
-Student_grade_tracker/
-├── .gitignore                          # Git version control ignore rules
-├── .idea/                              # IntelliJ IDEA project configuration
-│   └── libraries/
-│       └── sqlite_jdbc_3_42_0_0.xml   # SQLite JDBC library mapping
-├── META-INF/                           # Application Manifest
-│   └── MANIFEST.MF                     # Defines Main-Class: Main
-├── Student_Grade_Tracker.jar           # Standalone Executable Fat Application JAR
-├── Student_grade_tracker.iml           # IntelliJ Module File
-├── build.bat                           # Standalone Java compilation & packaging script
-├── lib/                                # Project Libraries
-│   └── sqlite-jdbc-3.42.0.0.jar        # Xerial SQLite JDBC Driver
-└── src/                                # Source Code (MVC Architecture)
-    ├── Main.java                       # Application Entry Point
-    ├── dao/                            # Data Access Objects (PreparedStatement SQL)
+| Component | Technology | Description |
+| :--- | :--- | :--- |
+| Language | Java 21+ | Core Java programming language |
+| GUI Framework | Java Swing | Custom components and double-buffered graphics |
+| Graphics / Charts | Custom Java2D | Vector rendering for doughnut charts and progress bars |
+| Database | SQLite 3 | Embedded database via SQLite JDBC driver |
+| Data Exchange | JSON / CSV | Custom lightweight parser and serialization helpers |
+| Build Tool | Batch Script | Zero-dependency build utility (`build.bat`) |
+
+---
+
+## Project Structure
+
+```text
+project-root/
+├── .gitignore                          # Git version control rules
+├── META-INF/                           # Application packaging manifest
+│   └── MANIFEST.MF                     # Defines application entry point
+├── Student_Grade_Tracker.jar           # Executable application JAR file
+├── build.bat                           # Script to compile and package the application
+├── lib/                                # Project dependency libraries
+│   └── sqlite-jdbc-3.42.0.0.jar        # SQLite JDBC driver
+└── src/                                # Source code (MVC structure)
+    ├── Main.java                       # Main entry point
+    ├── dao/                            # Data access objects (database query layer)
     │   ├── ResultDAO.java
     │   ├── StudentDAO.java
     │   └── SubjectDAO.java
-    ├── db/                             # SQLite Database Connection & Schema Bootstrapper
+    ├── db/                             # SQLite setup and connection management
     │   └── SqliteManager.java
-    ├── model/                          # Entity Models (Student, Subject, Result)
+    ├── model/                          # Database entity models
     │   ├── Result.java
     │   ├── Student.java
     │   └── Subject.java
-    ├── service/                        # Business Logic Facade & Calculations
+    ├── service/                        # Service layer coordinating business rules
     │   ├── StudentService.java
     │   └── SubjectService.java
-    ├── storage/                        # Native JSON Serializer / Parser
+    ├── storage/                        # Serialization and configuration file I/O
     │   └── JsonUtil.java
-    ├── ui/                             # Swing Views, Custom Panels, Cards & Charts
+    ├── ui/                             # Custom user interface panels and components
     │   ├── AnalyticsPanel.java
     │   ├── AppTheme.java
     │   ├── DashboardPanel.java
@@ -85,7 +78,7 @@ Student_grade_tracker/
     │   ├── StudentTablePanel.java
     │   ├── SubjectManagementPanel.java
     │   └── UiCards.java
-    └── util/                           # Helper Utilities & Constants
+    └── util/                           # Helper functions, constants, and validation
         ├── AppPreferences.java
         ├── Constants.java
         ├── CsvUtil.java
@@ -95,32 +88,32 @@ Student_grade_tracker/
 
 ---
 
-## 🚀 Installation & Setup
+## Installation
 
 ### Prerequisites
 
-- **Java Development Kit (JDK) 21 or higher** installed and added to system `PATH`.
+* Java Development Kit (JDK) 21 or higher installed and added to the system `PATH`.
 
-### 1. Clone the Repository
+### Step 1: Clone the repository
 
 ```bash
 git clone https://github.com/ANIKETH915/StudentGradeTracker.git
 cd StudentGradeTracker
 ```
 
-### 2. Build the Application
+### Step 2: Run the build script
 
-Run the automated build script (PowerShell or Command Prompt):
+Execute the build script in the terminal (Command Prompt or PowerShell) to compile and bundle the codebase:
 
-```bat
+```cmd
 build.bat
 ```
 
-This compiles all Java sources, embeds the SQLite JDBC driver, and packages `Student_Grade_Tracker.jar` directly in the project root directory.
+This compiles all Java source files, links the embedded SQLite driver, and creates the executable JAR in the project root.
 
-### 3. Run the Executable JAR
+### Step 3: Launch the executable JAR
 
-Double-click `Student_Grade_Tracker.jar` or launch via terminal:
+Start the application by double-clicking the generated JAR file in the project root, or execute it via terminal:
 
 ```bash
 java -jar Student_Grade_Tracker.jar
@@ -128,44 +121,41 @@ java -jar Student_Grade_Tracker.jar
 
 ---
 
-## 📖 Usage Guide
+## Usage Guide
 
-- **Adding a Student**: Fill in Student ID (or use auto-generated ID), Student Name, and subject marks (0–100) in the left form, then click **Save**.
-- **Updating a Record**: Select a student from the center table, modify fields, and click **Update**.
-- **Deleting a Student**: Select a record and click **Delete** (requires confirmation).
-- **Search & Filtering**: Type any ID, name, or grade (e.g. `A+`, `B`, `Pass`) in the top search bar to filter records instantly.
-- **Subject Management**: Open **Settings → Subject Management** to add, rename, reorder, or delete subjects.
-- **Import / Export**: Open **Settings → Import / Export** to backup or restore records via CSV or JSON files.
-- **Dark Mode**: Click the **Dark / Light** button in the top navigation header to switch themes.
-
----
-
-## ⭐ Project Highlights
-
-- **Zero External Server Overhead**: Runs as a standalone desktop application with an embedded SQLite database engine.
-- **Clean MVC Architecture**: Separates UI views, business services, DAO layers, and database bootstrappers for high maintainability.
-- **Modern UI Styling**: Custom double-buffered Java2D rendering for soft-shadow cards, rounded control borders, and animated progress bars.
-- **Robust Exception Safety**: Transactional database operations with safe rollback, automatic backup fallbacks, and input validation.
+* **Managing Students**: Use the form on the left to add student profiles. Select a row from the central table to edit details or delete records.
+* **Search & Filter**: Type any name, ID, status (Pass/Fail), or grade in the top search bar for real-time table filtering.
+* **Database Location**: Records are stored locally under `~/StudentGradeTracker/` in the user's home directory.
+* **Subject Configuration**: Open Settings to add, remove, rename, or reorder school subjects.
+* **Import / Export**: Use Settings to import/export records through CSV or JSON for simple data backup and transfer.
+* **Visual Themes**: Toggle between light and dark modes instantly using the header control.
 
 ---
 
-## 🔮 Future Improvements
+## Technical Highlights
 
-- 📄 **PDF Report Card Generation** — Printable individual report cards with letterheads.
-- 🔐 **User Authentication & Roles** — Multi-user login with Administrator and Teacher role permissions.
-- ☁️ **Cloud Database Sync** — Optional synchronization with remote cloud storage databases.
-- 📅 **Attendance Management** — Integrated student daily attendance tracking and reporting.
-
----
-
-## 👤 Author
-
-**Aniketh Bhat**
-- **GitHub**: [@ANIKETH915](https://github.com/ANIKETH915)
-- **Repository**: [StudentGradeTracker](https://github.com/ANIKETH915/StudentGradeTracker)
+* **Offline Operations**: Complete local functionality using SQLite without external database servers.
+* **Standard MVC Architecture**: Clean modular separation between the visual UI, service components, database models, and data access layers.
+* **Optimized Rendering**: Smooth, double-buffered graphics utilizing custom Java2D calculations for anti-aliasing and responsive styling.
+* **Transactional Integrity**: Safety validation on data modifications, automatic schema bootstrap, and transaction handling to prevent data corruption.
 
 ---
 
-## 📜 License
+## Future Roadmap
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file or use for educational and portfolio purposes.
+* **PDF Export**: Generate printable academic report cards and summaries.
+* **Authentication**: Integrate secure login options and role management.
+* **Cloud Integration**: Enable optional cloud backup and sync capabilities.
+* **Attendance Records**: Track student attendance alongside marks.
+
+---
+
+## Author
+
+Developed by [Aniketh Bhat](https://github.com/ANIKETH915).
+
+---
+
+## License
+
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for more information.
