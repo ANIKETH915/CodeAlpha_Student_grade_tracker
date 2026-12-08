@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
@@ -45,17 +46,17 @@ public class SubjectService {
      * Returns this user's subjects. If this is the first time the user is
      * opening the app, default subjects are created for that user first.
      */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public List<UserSubject> findAllForCurrentUser() {
-        AppUser owner = currentUser();
-        ensureDefaultsFor(owner);
-        return userSubjectRepository.findAllByOwnerOrderByDisplayNameAsc(owner);
+        return loadAllForCurrentUser();
     }
 
     /**
      * Returns display names only, for ComboBox dropdowns.
      */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public List<String> subjectNamesForCurrentUser() {
-        return findAllForCurrentUser().stream()
+        return loadAllForCurrentUser().stream()
                 .map(UserSubject::getDisplayName)
                 .toList();
     }
@@ -67,8 +68,7 @@ public class SubjectService {
         String name = clean(rawName);
         validateSubjectName(name);
 
-        AppUser owner = currentUser();
-        ensureDefaultsFor(owner);
+        AppUser owner = ensureDefaultsFor(currentUser());
 
         String key = key(name);
         if (userSubjectRepository.existsByOwnerAndNameKey(owner, key)) {
@@ -89,12 +89,12 @@ public class SubjectService {
      * Used by import and grade save, so a newly typed subject becomes available
      * in the dropdown next time.
      */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void addIfMissing(String rawName) {
         String name = clean(rawName);
         validateSubjectName(name);
 
-        AppUser owner = currentUser();
-        ensureDefaultsFor(owner);
+        AppUser owner = ensureDefaultsFor(currentUser());
 
         String key = key(name);
         if (!userSubjectRepository.existsByOwnerAndNameKey(owner, key)) {
@@ -153,8 +153,9 @@ public class SubjectService {
     }
 
     /**
-     * Recreates default subjects only when the user's subject list is empty.
+     * Recreates default subjects only when the user's subject list has not been initialized.
      */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void ensureDefaultsForCurrentUser() {
         ensureDefaultsFor(currentUser());
     }
@@ -169,19 +170,28 @@ public class SubjectService {
         appUserRepository.save(owner);
     }
 
-    private void ensureDefaultsFor(AppUser owner) {
-        if (owner.isSubjectsInitialized()) {
-            return;
+    private List<UserSubject> loadAllForCurrentUser() {
+        AppUser owner = ensureDefaultsFor(currentUser());
+        return userSubjectRepository.findAllByOwnerOrderByDisplayNameAsc(owner);
+    }
+
+    private AppUser ensureDefaultsFor(AppUser owner) {
+        AppUser managedOwner = owner.getId() != null
+                ? appUserRepository.findById(owner.getId()).orElse(owner)
+                : owner;
+
+        if (managedOwner.isSubjectsInitialized()) {
+            return managedOwner;
         }
 
-        if (userSubjectRepository.countByOwner(owner) == 0) {
+        if (userSubjectRepository.countByOwner(managedOwner) == 0) {
             for (String subject : GradeService.DEFAULT_SUBJECTS) {
-                userSubjectRepository.save(new UserSubject(owner, subject));
+                userSubjectRepository.save(new UserSubject(managedOwner, subject));
             }
         }
 
-        owner.setSubjectsInitialized(true);
-        appUserRepository.save(owner);
+        managedOwner.setSubjectsInitialized(true);
+        return appUserRepository.saveAndFlush(managedOwner);
     }
 
     private AppUser currentUser() {

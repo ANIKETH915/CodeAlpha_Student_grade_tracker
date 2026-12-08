@@ -198,8 +198,8 @@ public class GradeService {
         return totalDeleted;
     }
 
-    /** Subject dropdown: this user's own list from Settings. */
-    @Transactional(readOnly = true)
+    /** Subject dropdown: this user's own list from Settings (may seed defaults on first access). */
+    @Transactional
     public List<String> subjectNames() {
         return subjectService.subjectNamesForCurrentUser();
     }
