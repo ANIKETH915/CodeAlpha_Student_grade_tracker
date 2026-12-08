@@ -1,37 +1,15 @@
-# IDE & Editor Files
 .idea/
-*.iml
 .vscode/
-
-# Build Output & Package Directories
-out/
-build/
-dist/
+*.iml
+.classpath
+.project
+.settings/
 target/
-release/
-temp/
-logs/
-cache/
-backup/
-
-# Compiled class files & temporary files
 *.class
+data/
+*.db
+*.mv.db
+*.trace.db
 *.log
-*.tmp
-*.cache
-sources.txt
-compile_log.txt
-compile_stderr.txt
-
-# OS metadata
 .DS_Store
 Thumbs.db
-Desktop.ini
-
-# Ignore all JARs by default EXCEPT root executable JAR and lib dependencies
-*.jar
-!lib/*.jar
-!Student_Grade_Tracker.jar
-
-# Local Secrets
-database.properties
