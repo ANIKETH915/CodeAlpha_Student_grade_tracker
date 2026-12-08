@@ -1,0 +1,14 @@
+target/
+node_modules/
+src/main/bundles/
+src/main/frontend/generated/
+vite.generated.ts
+data/
+*.log
+.git/
+.gitignore
+.idea/
+.vscode/
+*.iml
+Dockerfile
+.dockerignore

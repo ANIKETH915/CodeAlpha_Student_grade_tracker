@@ -1,0 +1,13 @@
+target/
+node_modules/
+src/main/bundles/
+src/main/frontend/generated/
+vite.generated.ts
+data/
+*.mv.db
+*.trace.db
+*.log
+.idea/
+.vscode/
+*.iml
+.antigravity-ide/
