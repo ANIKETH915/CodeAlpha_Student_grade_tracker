@@ -1,7 +1,5 @@
 package com.aniketh.gradetracker.service;
 
-import java.util.List;
-
 /**
  * Input rules ported from the Swing version's util.InputValidator.
  * Every method throws IllegalArgumentException with a message that can be shown to the user.
@@ -26,9 +24,10 @@ public final class InputValidator {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Student name is required.");
         }
-        if (!name.matches("[A-Za-z ]{2,100}")) {
+        String cleaned = name.trim().replaceAll("\\s+", " ");
+        if (!cleaned.matches("^[\\p{L}][\\p{L} .'-]{1,99}$")) {
             throw new IllegalArgumentException(
-                    "Name must be 2-100 letters and spaces only.");
+                    "Name must be 2-100 characters and contain letters, spaces, dots, hyphens or apostrophes.");
         }
     }
 
@@ -36,9 +35,14 @@ public final class InputValidator {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Subject name is required.");
         }
-        String trimmed = name.trim();
-        if (trimmed.length() < 2 || trimmed.length() > 50) {
-            throw new IllegalArgumentException("Subject name must be 2-50 characters.");
+        String cleaned = name.trim().replaceAll("\\s+", " ");
+        if (cleaned.length() > 60) {
+            throw new IllegalArgumentException(
+                    "Subject name can be at most 60 characters.");
+        }
+        if (!cleaned.matches("^[\\p{L}0-9][\\p{L}0-9 .&()'/-]{1,59}$")) {
+            throw new IllegalArgumentException(
+                    "Subject name must be 2-60 characters and can contain letters, numbers, spaces, &, (), apostrophe, slash or hyphen.");
         }
     }
 
@@ -60,16 +64,5 @@ public final class InputValidator {
             throw new IllegalArgumentException(subject + " marks must be between 0 and 100.");
         }
         return mark;
-    }
-
-    public static double[] parseMarks(String[] rawMarks, List<String> subjectNames) {
-        if (rawMarks == null || subjectNames == null || rawMarks.length != subjectNames.size()) {
-            throw new IllegalArgumentException("Marks do not match the subject list.");
-        }
-        double[] marks = new double[rawMarks.length];
-        for (int i = 0; i < rawMarks.length; i++) {
-            marks[i] = parseMark(rawMarks[i], subjectNames.get(i));
-        }
-        return marks;
     }
 }

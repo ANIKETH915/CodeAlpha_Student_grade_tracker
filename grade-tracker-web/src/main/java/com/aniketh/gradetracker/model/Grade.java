@@ -6,6 +6,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -21,17 +22,28 @@ import org.hibernate.annotations.OnDeleteAction;
 import java.util.Objects;
 
 /**
- * One mark of one student in one subject.
- * Example: student CS101, subject "Maths", marks 87.5
- * A student can have only one row per subject.
+ * One subject mark for one student.
+ *
+ * A student can have at most one mark per subject. Saving the same subject
+ * again is handled as an update by the service layer, not as a duplicate row.
+ *
+ * Each grade automatically belongs to the same account as its student.
  */
 @Entity
 @Table(
         name = "grades",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_grades_student_subject",
-                columnNames = {"student_id", "subject_name"}
-        )
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_grades_student_subject",
+                        columnNames = {"student_id", "subject_name"}
+                )
+        },
+        indexes = {
+                @Index(
+                        name = "idx_grades_student",
+                        columnList = "student_id"
+                )
+        }
 )
 public class Grade {
 
@@ -39,9 +51,12 @@ public class Grade {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // EAGER on purpose: the app runs with open-in-view=false, so a lazy student
-    // would throw LazyInitializationException when a Vaadin grid reads it.
-    // If the student is deleted, the database deletes their grades automatically.
+    /**
+     * student_id now references Student.id, the internal Long primary key.
+     *
+     * The visible academic ID such as CS101 remains in
+     * Student.studentId and is unique inside one user's account.
+     */
     @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "student_id", nullable = false)
     @OnDelete(action = OnDeleteAction.CASCADE)
@@ -50,20 +65,29 @@ public class Grade {
 
     @Column(name = "subject_name", length = 60, nullable = false)
     @NotBlank(message = "Subject name is required")
-    @Size(max = 60, message = "Subject name can be at most 60 characters")
+    @Size(
+            max = 60,
+            message = "Subject name can be at most 60 characters"
+    )
     private String subjectName;
 
     @Column(name = "marks", nullable = false)
-    @DecimalMin(value = "0.0", message = "Marks cannot be less than 0")
-    @DecimalMax(value = "100.0", message = "Marks cannot be more than 100")
+    @DecimalMin(
+            value = "0.0",
+            message = "Marks cannot be less than 0"
+    )
+    @DecimalMax(
+            value = "100.0",
+            message = "Marks cannot be more than 100"
+    )
     private double marks;
 
-    public Grade() {
+    protected Grade() {
     }
 
     public Grade(Student student, String subjectName, double marks) {
         this.student = student;
-        this.subjectName = subjectName;
+        this.subjectName = cleanSubject(subjectName);
         this.marks = marks;
     }
 
@@ -71,6 +95,10 @@ public class Grade {
         return id;
     }
 
+    /**
+     * Retained for JPA, tests and Vaadin grid compatibility.
+     * Application code normally should not change a generated ID.
+     */
     public void setId(Long id) {
         this.id = id;
     }
@@ -88,7 +116,7 @@ public class Grade {
     }
 
     public void setSubjectName(String subjectName) {
-        this.subjectName = subjectName;
+        this.subjectName = cleanSubject(subjectName);
     }
 
     public double getMarks() {
@@ -99,21 +127,48 @@ public class Grade {
         this.marks = marks;
     }
 
-    // A saved grade is identified by its database id (needed for Vaadin grids)
+    private static String cleanSubject(String value) {
+        if (value == null) {
+            return null;
+        }
+
+        return value.trim().replaceAll("\\s+", " ");
+    }
+
+    /**
+     * A persisted grade is identified by its generated database ID.
+     *
+     * Unsaved grades are intentionally not considered equal, preventing two
+     * new grid rows from being treated as the same record before persistence.
+     */
     @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof Grade other)) return false;
-        return id != null && Objects.equals(id, other.id);
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+
+        if (!(other instanceof Grade grade)) {
+            return false;
+        }
+
+        return id != null
+                && grade.id != null
+                && Objects.equals(id, grade.id);
     }
 
     @Override
     public int hashCode() {
-        return getClass().hashCode();
+        return id == null
+                ? System.identityHashCode(this)
+                : Objects.hashCode(id);
     }
 
     @Override
     public String toString() {
-        return subjectName + ": " + marks;
+        String studentId = student == null
+                ? "No student"
+                : student.getStudentId();
+
+        return studentId + " - " + subjectName + ": " + marks;
     }
 }

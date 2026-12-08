@@ -77,9 +77,8 @@ public class StudentFormDialog extends Dialog {
 
         nameField.setWidthFull();
         nameField.setMaxLength(100);
-        nameField.setAllowedCharPattern("[A-Za-z ]");
         nameField.setPlaceholder("For example Ravi Kumar");
-        nameField.setHelperText("Letters and spaces only (2 to 100)");
+        nameField.setHelperText("2 to 100 characters. Letters, spaces, hyphens, apostrophes and dots allowed.");
         nameField.addValueChangeListener(e -> nameField.setInvalid(false));
     }
 

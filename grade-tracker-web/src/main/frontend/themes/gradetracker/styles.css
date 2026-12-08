@@ -276,4 +276,41 @@ vaadin-dialog-overlay::part(overlay) {
 @media (max-width: 600px) {
     .gt-stat-value { font-size: 1.6rem; }
     .gt-hero { padding: var(--lumo-space-m); }
+    .gt-hide-mobile { display: none !important; }
+    .gt-auth-brand  { display: none !important; }
+}
+
+/* ---------- Fix 1: opaque table header, so rows never show through while scrolling ---------- */
+vaadin-grid::part(header-cell) {
+    background-color: var(--lumo-base-color);
+    background-image: linear-gradient(hsla(243, 75%, 59%, 0.10), hsla(243, 75%, 59%, 0.10));
+    z-index: 3;
+}
+
+/* ---------- Fix 2: cards use the full page width ---------- */
+.gt-card,
+.gt-hero {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+}
+
+/* ---------- Fix 3: no sideways overflow (Grades page cut on the right) ---------- */
+vaadin-vertical-layout > div {
+    box-sizing: border-box;
+    max-width: 100%;
+}
+
+/* ---------- Auth mobile layout ---------- */
+@media (max-width: 900px) {
+    .gt-auth-brand {
+        display: none !important;
+    }
+
+    .gt-auth-form {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        flex: 1 1 100% !important;
+    }
 }

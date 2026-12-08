@@ -19,6 +19,7 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
+import jakarta.annotation.security.PermitAll;
 
 import java.util.Comparator;
 import java.util.List;
@@ -31,6 +32,7 @@ import java.util.Locale;
  */
 @Route(value = "leaderboard", layout = MainLayout.class)
 @PageTitle("Leaderboard | Student Grade Tracker")
+@PermitAll
 public class LeaderboardView extends VerticalLayout {
 
     // Index 0 = first place, 1 = second, 2 = third

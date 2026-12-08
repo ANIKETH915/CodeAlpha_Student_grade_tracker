@@ -4,6 +4,9 @@ src/main/bundles/
 src/main/frontend/generated/
 vite.generated.ts
 data/
+.env
+.env.*
+*.db
 *.mv.db
 *.trace.db
 *.log

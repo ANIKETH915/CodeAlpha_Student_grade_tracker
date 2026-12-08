@@ -16,6 +16,7 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
+import jakarta.annotation.security.PermitAll;
 
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +27,7 @@ import java.util.Locale;
  */
 @Route(value = "analytics", layout = MainLayout.class)
 @PageTitle("Subject Analytics | Student Grade Tracker")
+@PermitAll
 public class SubjectAnalyticsView extends VerticalLayout {
 
     public SubjectAnalyticsView(GradeService gradeService) {

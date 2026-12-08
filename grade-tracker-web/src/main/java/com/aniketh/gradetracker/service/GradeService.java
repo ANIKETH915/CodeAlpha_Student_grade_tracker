@@ -1,24 +1,29 @@
 package com.aniketh.gradetracker.service;
 
+import com.aniketh.gradetracker.model.AppUser;
 import com.aniketh.gradetracker.model.Grade;
 import com.aniketh.gradetracker.model.Student;
 import com.aniketh.gradetracker.repository.GradeRepository;
 import com.aniketh.gradetracker.repository.StudentRepository;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
- * Marks, results, ranks, dashboard numbers and subject-level analytics.
+ * Marks, results, ranks, dashboard numbers and subject-level analytics
+ * for the LOGGED-IN user only.
  * Nothing calculated here is stored in the database: every result is computed
  * fresh from the Grade rows using GradeCalculator.
  * Validation errors are thrown as IllegalArgumentException; the views show the message.
@@ -94,23 +99,33 @@ public class GradeService {
 
     private final GradeRepository gradeRepository;
     private final StudentRepository studentRepository;
+    private final CurrentUserService currentUserService;
+    private final SubjectService subjectService;
 
-    public GradeService(GradeRepository gradeRepository, StudentRepository studentRepository) {
+    public GradeService(
+            GradeRepository gradeRepository,
+            StudentRepository studentRepository,
+            CurrentUserService currentUserService,
+            SubjectService subjectService) {
         this.gradeRepository = gradeRepository;
         this.studentRepository = studentRepository;
+        this.currentUserService = currentUserService;
+        this.subjectService = subjectService;
     }
 
     // ------------------------------------------------------------------
     // Marks
     // ------------------------------------------------------------------
 
-    /** All marks of one student, sorted by subject name. */
+    /** All marks of one student of the logged-in user, sorted by subject name. */
     @Transactional(readOnly = true)
     public List<Grade> findByStudent(String studentId) {
         if (studentId == null || studentId.isBlank()) {
             return List.of();
         }
-        List<Grade> grades = new ArrayList<>(gradeRepository.findByStudent_StudentId(studentId.trim()));
+        List<Grade> grades = new ArrayList<>(
+                gradeRepository.findByStudent_OwnerAndStudent_StudentIdIgnoreCase(
+                        currentUser(), studentId.trim()));
         grades.sort(Comparator.comparing(Grade::getSubjectName, String.CASE_INSENSITIVE_ORDER));
         return grades;
     }
@@ -124,12 +139,15 @@ public class GradeService {
         InputValidator.validateSubjectName(subject);
         double mark = InputValidator.parseMark(rawMark, subject);
 
-        Student student = requireStudent(studentId);
-        subject = canonicalSubject(subject);
+        AppUser owner = currentUser();
+        Student student = requireStudent(owner, studentId);
+        subject = subject.trim();
 
         Grade grade = gradeRepository
-                .findByStudent_StudentIdAndSubjectNameIgnoreCase(student.getStudentId(), subject)
+                .findByStudent_OwnerAndStudent_StudentIdIgnoreCaseAndSubjectNameIgnoreCase(
+                        owner, student.getStudentId(), subject)
                 .orElseGet(() -> new Grade(student, "", 0.0));
+
         grade.setSubjectName(subject);
         grade.setMarks(mark);
         return gradeRepository.save(grade);
@@ -143,46 +161,62 @@ public class GradeService {
         return saveMark(studentId, subjectName, Double.toString(mark));
     }
 
-    /** Change only the marks of an existing row. */
+    /** Change only the marks of an existing row (must belong to this user). */
     public Grade updateMark(Long gradeId, String rawMark) {
-        Grade grade = gradeRepository.findById(gradeId)
-                .orElseThrow(() -> new IllegalArgumentException("Grade not found."));
+        Grade grade = requireOwnedGrade(gradeId);
         grade.setMarks(InputValidator.parseMark(rawMark, grade.getSubjectName()));
         return gradeRepository.save(grade);
     }
 
     public void deleteGrade(Long gradeId) {
-        if (gradeId == null || !gradeRepository.existsById(gradeId)) {
-            throw new IllegalArgumentException("Grade not found.");
-        }
-        gradeRepository.deleteById(gradeId);
+        Grade grade = requireOwnedGrade(gradeId);
+        gradeRepository.delete(grade);
     }
 
-    /** Subject dropdown: the 5 defaults first, then any other subject already used. */
+    /** Bulk-deletes marks owned by the logged-in user inside one transaction. */
+    public int deleteMarks(Collection<Long> gradeIds) {
+        if (gradeIds == null || gradeIds.isEmpty()) {
+            return 0;
+        }
+
+        AppUser owner = currentUser();
+        List<Long> cleanIds = gradeIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+
+        if (cleanIds.isEmpty()) {
+            return 0;
+        }
+
+        int totalDeleted = 0;
+        for (int start = 0; start < cleanIds.size(); start += 500) {
+            int end = Math.min(start + 500, cleanIds.size());
+            totalDeleted += gradeRepository.deleteByIdInAndOwner(
+                    cleanIds.subList(start, end), owner);
+        }
+        return totalDeleted;
+    }
+
+    /** Subject dropdown: this user's own list from Settings. */
     @Transactional(readOnly = true)
     public List<String> subjectNames() {
-        Map<String, String> byLowerCase = new LinkedHashMap<>();
-        for (String s : DEFAULT_SUBJECTS) {
-            byLowerCase.put(s.toLowerCase(), s);
-        }
-        for (String s : gradeRepository.findDistinctSubjectNames()) {
-            byLowerCase.putIfAbsent(s.toLowerCase(), s);
-        }
-        return new ArrayList<>(byLowerCase.values());
+        return subjectService.subjectNamesForCurrentUser();
     }
 
     // ------------------------------------------------------------------
     // Results and ranks
     // ------------------------------------------------------------------
 
-    /** Every student with result and rank, sorted by student ID. */
+    /** Every student of the logged-in user with result and rank, sorted by student ID. */
     @Transactional(readOnly = true)
     public List<StudentResult> getAllResults() {
-        List<Student> students = studentRepository.findAll(Sort.by("studentId"));
-        return buildAll(students, gradeRepository.findAll());
+        AppUser owner = currentUser();
+        List<Student> students = studentRepository.findAllByOwnerOrderByStudentIdAsc(owner);
+        return buildAll(students, gradeRepository.findAllByStudent_Owner(owner));
     }
 
-    /** One student's result. The rank is the rank among all students. */
+    /** One student's result. The rank is the rank among all of this user's students. */
     @Transactional(readOnly = true)
     public Optional<StudentResult> getResult(String studentId) {
         if (studentId == null || studentId.isBlank()) {
@@ -192,6 +226,24 @@ public class GradeService {
         return getAllResults().stream()
                 .filter(r -> r.student().getStudentId().equalsIgnoreCase(id))
                 .findFirst();
+    }
+
+    /**
+     * Single-student result without computing class rank (runs in 2 queries).
+     */
+    @Transactional(readOnly = true)
+    public Optional<StudentResult> getResultWithoutRank(String studentId) {
+        if (studentId == null || studentId.isBlank()) {
+            return Optional.empty();
+        }
+        AppUser owner = currentUser();
+        Optional<Student> student = studentRepository
+                .findByOwnerAndStudentIdIgnoreCase(owner, studentId.trim());
+        if (student.isEmpty()) {
+            return Optional.empty();
+        }
+        List<Grade> grades = findByStudent(student.get().getStudentId());
+        return Optional.of(buildResult(student.get(), grades));
     }
 
     /** Ranked students only, best first (for the leaderboard). */
@@ -210,15 +262,15 @@ public class GradeService {
 
     @Transactional(readOnly = true)
     public DashboardStats getDashboardStats() {
-        List<Student> students = studentRepository.findAll(Sort.by("studentId"));
-        List<Grade> grades = gradeRepository.findAll();
-        List<StudentResult> results = buildAll(students, grades);
+        AppUser owner = currentUser();
+        List<Student> students = studentRepository.findAllByOwnerOrderByStudentIdAsc(owner);
+        List<Grade> grades = gradeRepository.findAllByStudent_Owner(owner);
 
+        List<StudentResult> results = buildAll(students, grades);
         List<StudentResult> withMarks = results.stream().filter(StudentResult::hasMarks).toList();
 
         long pass = withMarks.stream().filter(StudentResult::isPass).count();
         long fail = withMarks.size() - pass;
-
         double classAverage = withMarks.stream()
                 .mapToDouble(StudentResult::percentage).average().orElse(0.0);
         double passRate = withMarks.isEmpty() ? 0.0 : (pass * 100.0) / withMarks.size();
@@ -249,10 +301,10 @@ public class GradeService {
     // Subject analytics
     // ------------------------------------------------------------------
 
-    /** One row per subject, sorted by subject name. Empty list if no marks exist anywhere. */
+    /** One row per subject, sorted by subject name. Empty list if this user has no marks. */
     @Transactional(readOnly = true)
     public List<SubjectStats> getSubjectStats() {
-        List<Grade> grades = gradeRepository.findAll();
+        List<Grade> grades = gradeRepository.findAllByStudent_Owner(currentUser());
         if (grades.isEmpty()) {
             return List.of();
         }
@@ -267,7 +319,6 @@ public class GradeService {
             double average = subjectGrades.stream().mapToDouble(Grade::getMarks).average().orElse(0.0);
             double highest = subjectGrades.stream().mapToDouble(Grade::getMarks).max().orElse(0.0);
             double lowest = subjectGrades.stream().mapToDouble(Grade::getMarks).min().orElse(0.0);
-
             long pass = subjectGrades.stream()
                     .filter(g -> g.getMarks() >= GradeCalculator.PASS_PERCENTAGE).count();
             long fail = subjectGrades.size() - pass;
@@ -296,13 +347,17 @@ public class GradeService {
     // Helpers
     // ------------------------------------------------------------------
 
+    private AppUser currentUser() {
+        return currentUserService.getCurrentUser();
+    }
+
     private List<StudentResult> buildAll(List<Student> students, List<Grade> grades) {
         Map<String, List<Grade>> byStudent = grades.stream()
-                .collect(Collectors.groupingBy(g -> g.getStudent().getStudentId()));
+                .collect(Collectors.groupingBy(g -> normalizeId(g.getStudent().getStudentId())));
 
         List<StudentResult> results = new ArrayList<>();
         for (Student s : students) {
-            results.add(buildResult(s, byStudent.getOrDefault(s.getStudentId(), List.of())));
+            results.add(buildResult(s, byStudent.getOrDefault(normalizeId(s.getStudentId()), List.of())));
         }
         return assignRanks(results);
     }
@@ -326,43 +381,58 @@ public class GradeService {
                 0);
     }
 
-    // Students with the same percentage share a rank: 1, 1, 3 (like exam results)
+    // Students with the same percentage share a rank: 1, 1, 3 (sorted once in O(N log N))
     private static List<StudentResult> assignRanks(List<StudentResult> results) {
-        List<StudentResult> ranked = new ArrayList<>();
+        List<StudentResult> sortedWithMarks = results.stream()
+                .filter(StudentResult::hasMarks)
+                .sorted(Comparator.comparingDouble(StudentResult::percentage).reversed())
+                .toList();
+
+        Map<String, Integer> rankByStudentId = new HashMap<>();
+        int currentRank = 0;
+        double prevPercentage = Double.NaN;
+        for (int i = 0; i < sortedWithMarks.size(); i++) {
+            StudentResult r = sortedWithMarks.get(i);
+            if (i == 0 || Double.compare(r.percentage(), prevPercentage) != 0) {
+                currentRank = i + 1;
+                prevPercentage = r.percentage();
+            }
+            rankByStudentId.put(normalizeId(r.student().getStudentId()), currentRank);
+        }
+
+        List<StudentResult> ranked = new ArrayList<>(results.size());
         for (StudentResult r : results) {
             if (!r.hasMarks()) {
                 ranked.add(r);
-                continue;
+            } else {
+                int rank = rankByStudentId.getOrDefault(
+                        normalizeId(r.student().getStudentId()), 0);
+                ranked.add(r.withRank(rank));
             }
-            int better = 0;
-            for (StudentResult other : results) {
-                if (other.hasMarks() && other.percentage() > r.percentage()) {
-                    better++;
-                }
-            }
-            ranked.add(r.withRank(better + 1));
         }
         return ranked;
     }
 
-    private Student requireStudent(String studentId) {
+    private static String normalizeId(String id) {
+        return id == null ? "" : id.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private Student requireStudent(AppUser owner, String studentId) {
         String id = studentId == null ? "" : studentId.trim();
-        return studentRepository.findById(id)
+        return studentRepository.findByOwnerAndStudentIdIgnoreCase(owner, id)
                 .orElseThrow(() -> new IllegalArgumentException("Student " + id + " not found."));
+    }
+
+    private Grade requireOwnedGrade(Long gradeId) {
+        if (gradeId == null) {
+            throw new IllegalArgumentException("Grade not found.");
+        }
+        return gradeRepository.findByIdAndStudent_Owner(gradeId, currentUser())
+                .orElseThrow(() -> new IllegalArgumentException("Grade not found."));
     }
 
     // "  Computer   Science " becomes "Computer Science"
     private static String cleanSubject(String name) {
         return name == null ? null : name.trim().replaceAll("\\s+", " ");
-    }
-
-    // If "Maths" already exists anywhere (or is a default), reuse that exact spelling
-    private String canonicalSubject(String cleaned) {
-        for (String existing : subjectNames()) {
-            if (existing.equalsIgnoreCase(cleaned)) {
-                return existing;
-            }
-        }
-        return cleaned;
     }
 }

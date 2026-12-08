@@ -26,6 +26,7 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouterLink;
+import jakarta.annotation.security.PermitAll;
 
 import java.util.Comparator;
 import java.util.List;
@@ -47,6 +48,7 @@ import java.util.Map;
  */
 @Route(value = "student", layout = MainLayout.class)
 @PageTitle("Student Profile | Student Grade Tracker")
+@PermitAll
 public class StudentProfileView extends VerticalLayout implements HasUrlParameter<String> {
 
     private final GradeService gradeService;

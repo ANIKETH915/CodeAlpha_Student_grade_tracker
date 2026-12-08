@@ -5,8 +5,11 @@
 .project
 .settings/
 target/
+node_modules/
 *.class
 data/
+.env
+.env.*
 *.db
 *.mv.db
 *.trace.db
